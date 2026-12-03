@@ -261,11 +261,12 @@ $('#btnProbe').addEventListener('click', async () => {
   // 把输入框残留内容也转成词条
   const pending = $('#hostInput').value.trim();
   if (pending) {
-    for (const p of pending.split(/[\s,，;；]+/).filter(Boolean)) addHost(p);
+    const first = pending.split(/[\s,，;；]+/).filter(Boolean)[0];
+    addHost(first);
     $('#hostInput').value = '';
   }
   const hosts = [...state.hosts];
-  if (!hosts.length) return toast('请先添加至少一个域名', 'warn');
+  if (!hosts.length) return toast('请先输入域名', 'warn');
 
   const isp = $$('#ispBox input:checked').map((c) => c.value);
   if (!isp.length) return toast('请至少选择一条线路', 'warn');
@@ -1173,17 +1174,16 @@ function syncHostHint() {
   const n = state.hosts.length;
   const hint = $('#hostHint');
   if (!hint) return;
-  hint.textContent = n ? `已添加 ${n} 个域名` : '支持多个域名';
+  hint.textContent = n ? '当前检测目标' : '单个域名';
   hint.className = 'host-hint' + (n ? ' has' : '');
 }
 
-/** 添加一个域名到词条区（同时写入最近记录） */
+/** 设置检测目标（单域名，重复添加直接覆盖） */
 function addHost(raw, { silent = false } = {}) {
   const h = normalizeHost(raw);
   if (!h) return false;
   if (!/^[\w.-]+\.[a-zA-Z]{2,}(:\d+)?$/.test(h)) return false;
-  if (state.hosts.includes(h)) return false;
-  state.hosts.push(h);
+  state.hosts = [h];
   renderHostChips();
   if (!silent) rememberHost(h);
   persistCurrentHosts();
@@ -1240,48 +1240,42 @@ const hostInput = $('#hostInput');
 hostInput?.addEventListener('keydown', (e) => {
   const v = hostInput.value;
 
-  // 回车 / 逗号 / 空格 → 添加
+  // 回车 / 逗号 / 空格 → 设置目标（覆盖）
   if (e.key === 'Enter' || e.key === ',' || e.key === '，') {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { $('#btnProbe').click(); return; }
     e.preventDefault();
-    // 支持一次粘贴多个
-    const parts = v.split(/[\s,，;；]+/).filter(Boolean);
-    let added = 0;
-    for (const p of parts) { if (addHost(p)) added++; }
-    hostInput.value = '';
-    if (!added && parts.length) toast('域名格式不对或已存在', 'warn');
+    const first = v.split(/[\s,，;；]+/).filter(Boolean)[0];
+    if (!first) return;
+    if (addHost(first)) hostInput.value = '';
+    else toast('域名格式不对', 'warn');
     return;
   }
 
   // 退格删词条
   if (e.key === 'Backspace' && !v && state.hosts.length) {
     e.preventDefault();
-    state.hosts.pop();
+    state.hosts = [];
     renderHostChips();
     persistCurrentHosts();
   }
 });
 
-// 粘贴多域名
+// 粘贴：支持带协议/路径的链接，取第一个片段
 hostInput?.addEventListener('paste', (e) => {
   const text = (e.clipboardData || window.clipboardData).getData('text');
-  if (!/[\s,，;；\n]/.test(text)) return;
+  if (!text.trim()) return;
   e.preventDefault();
-  const parts = text.split(/[\s,，;；\n]+/).filter(Boolean);
-  let added = 0;
-  for (const p of parts) { if (addHost(p)) added++; }
-  hostInput.value = '';
-  if (added) toast(`已添加 ${added} 个域名`, 'ok');
+  const first = text.split(/[\s,，;；]+/).filter(Boolean)[0];
+  if (addHost(first)) hostInput.value = '';
+  else hostInput.value = first;
 });
 
-// 失焦时把残留内容转成词条
+// 失焦时把残留内容转成目标
 hostInput?.addEventListener('blur', () => {
   const v = hostInput.value.trim();
   if (!v) return;
-  const parts = v.split(/[\s,，;；]+/).filter(Boolean);
-  let added = 0;
-  for (const p of parts) { if (addHost(p)) added++; }
-  hostInput.value = '';
+  const first = v.split(/[\s,，;；]+/).filter(Boolean)[0];
+  if (addHost(first)) hostInput.value = '';
 });
 
 // 点击输入区聚焦
@@ -1297,9 +1291,7 @@ $('#hostInputWrap')?.addEventListener('click', (e) => {
   // 1. 恢复上次输入的域名
   try {
     const last = JSON.parse(localStorage.getItem(HOST_LAST) || '[]');
-    if (Array.isArray(last)) {
-      for (const h of last) addHost(h, { silent: true });
-    }
+    if (Array.isArray(last) && last.length) addHost(last[0], { silent: true });
   } catch (e) {
     console.warn('恢复上次输入失败', e);
   }
