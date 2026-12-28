@@ -824,7 +824,7 @@
     <!-- 引入图标库（用于拖拽提示图标，增强视觉体验） -->
     <link rel="stylesheet" href="./vendor/font-awesome/4.7.0/css/font-awesome.min.css">
     <link rel="stylesheet" href="styles/workbench.css">
-    <link rel="stylesheet" href="styles/qr-code.css">
+    <link rel="stylesheet" href="styles/qr-code.css?v=20261228a">
 </head>
 <body class="qr-page">
     <div class="container">
@@ -840,6 +840,17 @@
         <div class="tab-nav">
             <button class="tab-btn active" data-tab="tab-generate">二维码生成</button>
             <button class="tab-btn" data-tab="tab-decode">二维码解码</button>
+            <div id="qrSearchBox" class="qr-search">
+                <i class="fa fa-search qr-search-icon" aria-hidden="true"></i>
+                <input type="text" id="searchInput" placeholder="搜索历史二维码内容…" autocomplete="off" aria-label="搜索二维码内容">
+                <div id="searchHistoryBar" class="search-history hidden">
+                    <div class="search-history-head">
+                        <span class="search-history-label">最近搜索</span>
+                        <button id="clearSearchHistoryBtn" class="search-history-clear" type="button">清空</button>
+                    </div>
+                    <div id="searchHistoryList" class="search-history-list"></div>
+                </div>
+            </div>
         </div>
 
         <!-- Tab 1：二维码生成（原有核心功能，默认显示） -->
@@ -867,11 +878,6 @@
                     </button>
                 </div>
                 <div id="prefixList" class="prefix-list"></div>
-            </div>
-
-            <div class="search-group">
-                <label for="searchInput">搜索二维码内容（模糊匹配）</label>
-                <input type="text" id="searchInput" placeholder="输入关键词搜索历史二维码...">
             </div>
 
             <div class="btn-group">
@@ -949,6 +955,10 @@
         const contentModal = document.getElementById('contentModal');
         const fullContent = document.getElementById('fullContent');
         const searchInput = document.getElementById('searchInput');
+        const qrSearchBox = document.getElementById('qrSearchBox');
+        const searchHistoryBar = document.getElementById('searchHistoryBar');
+        const searchHistoryList = document.getElementById('searchHistoryList');
+        const clearSearchHistoryBtn = document.getElementById('clearSearchHistoryBtn');
         const copyTip = document.getElementById('copyTip');
         const togglePrefixPanelBtn = document.getElementById('togglePrefixPanelBtn');
         const prefixManagePanel = document.getElementById('prefixManagePanel');
@@ -975,6 +985,8 @@
         const QR_PREFIX_STORAGE_KEY = 'qrcode_prefix_records';
         const QR_PREFIX_SELECTED_STORAGE_KEY = 'qrcode_prefix_selected';
         const QR_PREFIX_ALIAS_STORAGE_KEY = 'qrcode_prefix_alias_records';
+        const QR_SEARCH_HISTORY_KEY = 'qrcode_search_history';
+        const QR_SEARCH_HISTORY_MAX = 10;
         const DEFAULT_PREFIXES = [];
         // 初始化二维码序号（从本地存储读取，保证序号连续）
         let qrCodeIndex = 1;
@@ -984,6 +996,7 @@
         let isDragging = false;
         let selectedPrefix = '';
         let isPrefixPanelOpen = false;
+        let isSearchHistoryOpen = false;
 
         // ********** 优化：Tab 切换核心逻辑（保留，适配紧凑样式） **********
         tabBtns.forEach(btn => {
@@ -998,6 +1011,12 @@
                 // 3. 为当前点击的按钮和对应内容添加active状态
                 this.classList.add('active');
                 document.getElementById(targetTab).classList.add('active');
+
+                // 4. 搜索框只属于生成 Tab
+                qrSearchBox.classList.toggle('hidden', targetTab !== 'tab-generate');
+                if (targetTab !== 'tab-generate') {
+                    setSearchHistoryOpen(false);
+                }
             });
         });
 
@@ -1414,11 +1433,90 @@
                 return;
             }
 
-            const matchedHistory = allHistory.filter(record => 
-                record.content.toLowerCase().includes(searchKeyword)
-            );
+            const prefixes = getPrefixesFromStorage();
+            const aliases = getPrefixAliasesFromStorage();
+
+            const matchedHistory = allHistory.filter(record => {
+                if (record.content.toLowerCase().includes(searchKeyword)) return true;
+                // 内容带前缀且有别名时，也允许按别名搜索
+                const prefix = prefixes.find(p => record.content.startsWith(p) && aliases[p]);
+                if (!prefix) return false;
+                const aliasText = `${aliases[prefix]}${record.content.substring(prefix.length)}`;
+                return aliasText.toLowerCase().includes(searchKeyword);
+            });
 
             renderQRHistory(matchedHistory);
+        }
+
+        // ********** 搜索历史 **********
+        function getSearchHistoryFromStorage() {
+            const stored = localStorage.getItem(QR_SEARCH_HISTORY_KEY);
+            if (!stored) return [];
+            try {
+                const parsed = JSON.parse(stored);
+                return Array.isArray(parsed)
+                    ? parsed.filter(item => typeof item === 'string' && item.trim()).slice(0, QR_SEARCH_HISTORY_MAX)
+                    : [];
+            } catch (err) {
+                console.error('搜索历史解析失败：', err);
+                return [];
+            }
+        }
+
+        function recordSearchKeyword(keyword) {
+            const trimmed = keyword.trim();
+            if (!trimmed) return;
+
+            const history = getSearchHistoryFromStorage();
+            const lower = trimmed.toLowerCase();
+            const nextHistory = [trimmed, ...history.filter(item => item.toLowerCase() !== lower)]
+                .slice(0, QR_SEARCH_HISTORY_MAX);
+
+            if (JSON.stringify(nextHistory) === JSON.stringify(history)) return;
+            localStorage.setItem(QR_SEARCH_HISTORY_KEY, JSON.stringify(nextHistory));
+            renderSearchHistory();
+        }
+
+        function applySearchKeyword(keyword) {
+            searchInput.value = keyword;
+            searchInput.focus();
+            searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+
+        function setSearchHistoryOpen(open) {
+            isSearchHistoryOpen = open;
+            searchHistoryBar.classList.toggle('hidden', !open || getSearchHistoryFromStorage().length === 0);
+        }
+
+        function renderSearchHistory() {
+            const history = getSearchHistoryFromStorage();
+            searchHistoryBar.classList.toggle('hidden', !isSearchHistoryOpen || history.length === 0);
+            searchHistoryList.innerHTML = '';
+
+            history.forEach(keyword => {
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = 'search-history-chip';
+                chip.textContent = keyword;
+                chip.title = keyword;
+                const pickKeyword = () => {
+                    applySearchKeyword(keyword);
+                    recordSearchKeyword(keyword);
+                    setSearchHistoryOpen(false);
+                };
+                // 用 mousedown 抢在输入框 blur 之前处理，避免历史区重绘导致点击丢失
+                chip.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    pickKeyword();
+                });
+                chip.addEventListener('click', pickKeyword);
+                searchHistoryList.appendChild(chip);
+            });
+        }
+
+        function clearSearchHistory() {
+            localStorage.removeItem(QR_SEARCH_HISTORY_KEY);
+            renderSearchHistory();
         }
 
         // ********** 二维码生成相关方法 **********
@@ -1474,18 +1572,15 @@
         }
 
         function clearAllQRCode() {
-            const emptyTip = qrcodesGrid.querySelector('.empty-tip');
-            const searchEmptyTip = qrcodesGrid.querySelector('.search-empty-tip');
-            if (qrcodesGrid.children.length === 0 || 
-                (qrcodesGrid.children.length === 1 && (emptyTip || searchEmptyTip))) {
+            if (getQRHistoryFromStorage().length === 0) {
                 alert('当前没有可清空的二维码！');
                 return;
             }
 
             if (confirm('确定要清空所有生成的二维码吗？此操作不可恢复！')) {
-                qrcodesGrid.innerHTML = '<div class="empty-tip">暂无生成的二维码，输入内容后点击生成按钮即可添加</div>';
                 clearAllQRFromStorage();
                 searchInput.value = '';
+                searchQRCode();
             }
         }
 
@@ -1648,7 +1743,8 @@
         window.onload = function() {
             setPrefixPanelOpen(false);
             loadPrefixConfig();
-            renderQRHistory();
+            renderSearchHistory();
+            searchQRCode();
         };
 
         // 绑定事件
@@ -1679,12 +1775,37 @@
             }
         });
         searchInput.addEventListener('input', searchQRCode);
+        searchInput.addEventListener('focus', () => {
+            setSearchHistoryOpen(true);
+        });
+        searchInput.addEventListener('click', () => {
+            setSearchHistoryOpen(true);
+        });
+        searchInput.addEventListener('blur', () => {
+            recordSearchKeyword(searchInput.value);
+        });
         searchInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
+            if (e.key === 'Escape') {
+                setSearchHistoryOpen(false);
+                return;
+            }
+            if (e.key === 'Enter' && !e.isComposing) {
                 e.preventDefault();
                 searchQRCode();
+                recordSearchKeyword(searchInput.value);
             }
         });
+        qrSearchBox.addEventListener('focusout', (e) => {
+            if (!qrSearchBox.contains(e.relatedTarget)) {
+                setSearchHistoryOpen(false);
+            }
+        });
+        document.addEventListener('mousedown', (e) => {
+            if (!qrSearchBox.contains(e.target)) {
+                setSearchHistoryOpen(false);
+            }
+        });
+        clearSearchHistoryBtn.addEventListener('click', clearSearchHistory);
         uploadBtn.addEventListener('click', handleUploadDecode);
         pasteBtn.addEventListener('click', handlePasteDecode);
         copyDecodeResult.addEventListener('click', copyDecodeResultContent);

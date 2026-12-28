@@ -2,9 +2,9 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>全能信息编解码工具</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="./vendor/tailwindcss/3.4.17/tailwind.min.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -139,7 +139,7 @@
         }
     </style>
     <link rel="stylesheet" href="styles/workbench.css">
-    <link rel="stylesheet" href="styles/codec.css">
+    <link rel="stylesheet" href="styles/codec.css?v=20261228c">
 </head>
 <body class="codec-page bg-gray-50 text-dark font-sans min-h-screen flex flex-col antialiased">
 
@@ -151,7 +151,10 @@
             <div class="bg-white rounded-2xl shadow-soft border border-gray-100 overflow-hidden flex flex-col h-full card-hover">
                 <div class="px-5 py-4 border-b border-gray-50 flex items-center justify-between bg-gradient-to-r from-gray-50 to-white">
                     <span class="font-semibold text-gray-700 text-base">源内容输入</span>
-                    <span class="text-xs text-gray-400 font-mono bg-gray-100 px-2.5 py-1 rounded-full" id="inputCharCount">0 chars</span>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-gray-400 font-mono bg-gray-100 px-2.5 py-1 rounded-full" id="inputCharCount">0 chars</span>
+                        <button id="clearBtn" class="codec-tool-btn" type="button" title="清空输入和结果">清空输入</button>
+                    </div>
                 </div>
                 <textarea
                         id="inputText"
@@ -165,108 +168,68 @@
 
             <!-- 功能选择卡 -->
             <div class="bg-white rounded-2xl shadow-soft border border-gray-100 overflow-hidden card-hover">
-                <div class="flex p-1 bg-gray-50 m-3 rounded-xl">
-                    <button id="encryptTab" class="flex-1 py-2 text-sm font-medium rounded-lg transition-all bg-white shadow-md text-primary tab-active">
-                        加密 / 编码
-                    </button>
-                    <button id="decryptTab" class="flex-1 py-2 text-sm font-medium rounded-lg transition-all text-gray-400 hover:text-gray-600 hover:bg-white/50">
-                        解密 / 解码
-                    </button>
-                </div>
-
                 <div class="p-4 pt-2">
-                    <!-- 加密列表 -->
-                    <div id="encryptFunctions" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
-                        <button data-func="unicodeEncode" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-primary-light border border-transparent hover:border-primary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-primary transition-colors">Unicode(\u)</span>
-                        </button>
-                        <button data-func="urlEncode" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-primary-light border border-transparent hover:border-primary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-primary transition-colors">URL编码(%)</span>
-                        </button>
-                        <button data-func="utf16Encode" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-primary-light border border-transparent hover:border-primary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-primary transition-colors">UTF16(\x)</span>
-                        </button>
-                        <button data-func="base64Encode" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-primary-light border border-transparent hover:border-primary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-primary transition-colors font-semibold">Base64编码</span>
-                        </button>
-                        <button data-func="md5Compute" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-primary-light border border-transparent hover:border-primary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-primary transition-colors font-bold text-secondary">MD5</span>
-                        </button>
-                        <button data-func="hexEncode" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-primary-light border border-transparent hover:border-primary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-primary transition-colors">HEX 十六进制</span>
-                        </button>
-                        <button data-func="sha1Encrypt" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-primary-light border border-transparent hover:border-primary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-primary transition-colors">Sha1</span>
-                        </button>
-                        <button data-func="htmlNormalEncode" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-primary-light border border-transparent hover:border-primary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-primary transition-colors">HTML实体</span>
-                        </button>
-                        <button data-func="htmlDeepEncode" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-primary-light border border-transparent hover:border-primary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-primary transition-colors">HTML深度</span>
-                        </button>
-                        <button data-func="htmlToJs" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-primary-light border border-transparent hover:border-primary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-primary transition-colors">HTML转JS</span>
-                        </button>
-                        <button data-func="gzipCompress" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-primary-light border border-transparent hover:border-primary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-primary transition-colors font-bold italic text-blue-600">Gzip压缩</span>
-                        </button>
-                        <button data-func="gb2312Encode" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-primary-light border border-transparent hover:border-primary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-primary transition-colors">GB2312编码</span>
-                        </button>
-                    </div>
-
-                    <!-- 解密列表 -->
-                    <div id="decryptFunctions" class="hidden grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
-                        <button data-func="unicodeDecode" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-secondary/10 border border-transparent hover:border-secondary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-secondary transition-colors">Unicode解码</span>
-                        </button>
-                        <button data-func="urlDecode" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-secondary/10 border border-transparent hover:border-secondary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-secondary transition-colors font-semibold">URL解码</span>
-                        </button>
-                        <button data-func="utf16Decode" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-secondary/10 border border-transparent hover:border-secondary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-secondary transition-colors">UTF16解码</span>
-                        </button>
-                        <button data-func="base64Decode" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-secondary/10 border border-transparent hover:border-secondary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-secondary transition-colors font-semibold">Base64解码</span>
-                        </button>
-                        <button data-func="hexDecode" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-secondary/10 border border-transparent hover:border-secondary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-secondary transition-colors font-semibold">HEX解码</span>
-                        </button>
-                        <button data-func="htmlEntityDecode" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-secondary/10 border border-transparent hover:border-secondary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-secondary transition-colors">HTML反转义</span>
-                        </button>
-                        <button data-func="urlParamsParse" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-secondary/10 border border-transparent hover:border-secondary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-secondary transition-colors">URL参数解析</span>
-                        </button>
-                        <button data-func="jwtDecode" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-secondary/10 border border-transparent hover:border-secondary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-secondary transition-colors font-bold text-orange-500">JWT解析</span>
-                        </button>
-                        <button data-func="cookieFormat" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-secondary/10 border border-transparent hover:border-secondary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-secondary transition-colors">Cookie格式化</span>
-                        </button>
-                        <button data-func="gzipDecompress" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-secondary/10 border border-transparent hover:border-secondary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-secondary transition-colors font-bold italic">Gzip解压</span>
-                        </button>
-                        <button data-func="gb2312Decode" class="func-btn group p-2.5 text-xs md:text-sm bg-gray-50 hover:bg-secondary/10 border border-transparent hover:border-secondary/20 rounded-xl transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                            <span class="block text-gray-600 group-hover:text-secondary transition-colors">GB2312解码</span>
-                        </button>
+                    <div class="codec-groups">
+                        <section class="codec-group codec-group-encode" aria-label="编码与哈希">
+                            <div class="codec-group-head">
+                                <span class="codec-group-badge">编码</span>
+                                <span class="codec-group-desc">编码、压缩与哈希</span>
+                            </div>
+                            <div id="encodeFunctions" class="codec-func-grid">
+                                <button type="button" data-func="base64Encode" class="func-btn"><span class="block">Base64 编码</span></button>
+                                <button type="button" data-func="urlEncode" class="func-btn" title="URL 编码 (%)"><span class="block">URL 编码</span></button>
+                                <button type="button" data-func="unicodeEncode" class="func-btn" title="Unicode 编码 (\u 形式)"><span class="block">Unicode 编码</span></button>
+                                <button type="button" data-func="utf16Encode" class="func-btn" title="UTF16 编码 (\x 形式)"><span class="block">UTF16 编码</span></button>
+                                <button type="button" data-func="hexEncode" class="func-btn"><span class="block">HEX 编码</span></button>
+                                <button type="button" data-func="gb2312Encode" class="func-btn"><span class="block">GB2312 编码</span></button>
+                                <button type="button" data-func="htmlNormalEncode" class="func-btn"><span class="block">HTML 转义</span></button>
+                                <button type="button" data-func="gzipCompress" class="func-btn"><span class="block">Gzip 压缩</span></button>
+                                <button type="button" data-func="md5Compute" class="func-btn"><span class="block">MD5</span></button>
+                                <button type="button" data-func="sha1Encrypt" class="func-btn"><span class="block">SHA-1</span></button>
+                                <button type="button" data-func="htmlDeepEncode" class="func-btn"><span class="block">HTML 深度编码</span></button>
+                                <button type="button" data-func="htmlToJs" class="func-btn"><span class="block">HTML 转 JS</span></button>
+                            </div>
+                        </section>
+                        <section class="codec-group codec-group-decode" aria-label="解码与解析">
+                            <div class="codec-group-head">
+                                <span class="codec-group-badge">解码</span>
+                                <span class="codec-group-desc">解码、解压与解析</span>
+                            </div>
+                            <div id="decodeFunctions" class="codec-func-grid">
+                                <button type="button" data-func="base64Decode" class="func-btn"><span class="block">Base64 解码</span></button>
+                                <button type="button" data-func="urlDecode" class="func-btn"><span class="block">URL 解码</span></button>
+                                <button type="button" data-func="unicodeDecode" class="func-btn"><span class="block">Unicode 解码</span></button>
+                                <button type="button" data-func="utf16Decode" class="func-btn"><span class="block">UTF16 解码</span></button>
+                                <button type="button" data-func="hexDecode" class="func-btn"><span class="block">HEX 解码</span></button>
+                                <button type="button" data-func="gb2312Decode" class="func-btn"><span class="block">GB2312 解码</span></button>
+                                <button type="button" data-func="htmlEntityDecode" class="func-btn"><span class="block">HTML 反转义</span></button>
+                                <button type="button" data-func="gzipDecompress" class="func-btn"><span class="block">Gzip 解压</span></button>
+                                <button type="button" data-func="urlParamsParse" class="func-btn"><span class="block">URL 参数解析</span></button>
+                                <button type="button" data-func="jwtDecode" class="func-btn"><span class="block">JWT 解析</span></button>
+                                <button type="button" data-func="cookieFormat" class="func-btn"><span class="block">Cookie 格式化</span></button>
+                            </div>
+                        </section>
                     </div>
                 </div>
             </div>
 
             <!-- 结果区 -->
             <div id="resultCard" class="bg-white rounded-2xl shadow-xl-soft border border-gray-100 flex-grow flex flex-col min-h-[350px] card-hover">
-                <div class="px-5 py-4 border-b border-gray-50 flex items-center justify-between bg-gradient-to-r from-gray-50 to-white">
-                    <div class="flex items-center gap-2">
+                <div class="px-5 py-4 border-b border-gray-50 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-gradient-to-r from-gray-50 to-white">
+                    <div class="flex flex-wrap items-center gap-2 min-w-0">
                         <span class="font-semibold text-gray-700 text-base">处理结果</span>
                         <span id="resultStatus" class="px-2.5 py-1 bg-white border border-gray-200 text-[10px] md:text-xs rounded-full shadow-sm text-gray-400">等待操作</span>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                        <div id="resultViewToggle" class="hidden items-center gap-1">
+                            <button class="codec-tool-btn" type="button" data-view="text" title="查看原始文本结果">原文</button>
+                            <button class="codec-tool-btn" type="button" data-view="tree" title="切换为 JSON 树视图">JSON 树</button>
+                        </div>
+                        <button id="transferToInputBtn" class="codec-tool-btn" type="button" title="把处理结果填入左侧输入区，继续下一步处理" disabled>转为输入</button>
+                        <button id="copyResultBtn" class="codec-tool-btn codec-tool-btn-primary" type="button" disabled>复制结果</button>
                         <button id="expandResultBtn" class="codec-tool-btn" type="button" title="放大" aria-label="放大或还原结果区">
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
                         </button>
-                        <button id="clearBtn" class="codec-tool-btn" type="button">清空内容</button>
-                        <button id="copyResultBtn" class="codec-tool-btn codec-tool-btn-primary" type="button">复制结果</button>
                     </div>
                 </div>
                 <textarea
@@ -277,8 +240,8 @@
                     <div class="px-4 py-2 flex items-center justify-between">
                         <span class="text-xs text-gray-500">JSON树视图</span>
                         <div class="flex items-center gap-2">
-                            <button id="expandJsonBtn" class="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:text-primary hover:border-primary/40 transition-colors">全部展开</button>
-                            <button id="collapseJsonBtn" class="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:text-primary hover:border-primary/40 transition-colors">全部折叠</button>
+                            <button id="expandJsonBtn" class="codec-tool-btn" type="button">全部展开</button>
+                            <button id="collapseJsonBtn" class="codec-tool-btn" type="button">全部折叠</button>
                         </div>
                     </div>
                     <div id="resultJsonTree" class="json-tree px-4 pb-4 custom-scrollbar"></div>
@@ -301,10 +264,6 @@
 
 <script>
     /** 逻辑部分 (原封不动保留) **/
-    const encryptTab = document.getElementById('encryptTab');
-    const decryptTab = document.getElementById('decryptTab');
-    const encryptFunctions = document.getElementById('encryptFunctions');
-    const decryptFunctions = document.getElementById('decryptFunctions');
     const inputText = document.getElementById('inputText');
     const resultText = document.getElementById('resultText');
     const resultStatus = document.getElementById('resultStatus');
@@ -318,79 +277,61 @@
     const resultJsonTree = document.getElementById('resultJsonTree');
     const expandJsonBtn = document.getElementById('expandJsonBtn');
     const collapseJsonBtn = document.getElementById('collapseJsonBtn');
+    const transferToInputBtn = document.getElementById('transferToInputBtn');
+    const resultViewToggle = document.getElementById('resultViewToggle');
+    const resultViewBtns = resultViewToggle.querySelectorAll('[data-view]');
     const LAST_FUNC_STORAGE_KEY = 'codec-last-func';
-    let lastSelectedFunc = localStorage.getItem(LAST_FUNC_STORAGE_KEY) || '';
+    let lastSelectedFunc = '';
+    try { lastSelectedFunc = localStorage.getItem(LAST_FUNC_STORAGE_KEY) || ''; } catch (e) {}
     let autoRunTimer = null;
+    let resultFailed = false;
+    let jsonTreeAvailable = false;
+    let resultStale = false;
+    let copyResetTimer = null;
+    let lastStatus = { text: '等待操作', tone: '' };
 
     // 输入字数统计 (新增辅助)
     inputText.addEventListener('input', () => {
         inputCharCount.textContent = `${inputText.value.length} chars`;
     });
 
-    encryptTab.addEventListener('click', () => {
-        encryptTab.className = "flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-300 bg-white shadow-md text-primary tab-active";
-        decryptTab.className = "flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-300 text-gray-400 hover:text-gray-600 hover:bg-white/50";
-        
-        // 添加淡入淡出效果
-        decryptFunctions.classList.add('opacity-0');
-        setTimeout(() => {
-            decryptFunctions.classList.add('hidden');
-            encryptFunctions.classList.remove('hidden');
-            setTimeout(() => {
-                encryptFunctions.classList.remove('opacity-0');
-            }, 50);
-        }, 200);
-        
-        resultStatus.textContent = "模式: 编码";
-        resultStatus.classList.replace('text-secondary', 'text-primary');
-        resultStatus.classList.add('animate-pulse');
-        setTimeout(() => resultStatus.classList.remove('animate-pulse'), 500);
-    });
-
-    decryptTab.addEventListener('click', () => {
-        decryptTab.className = "flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-300 bg-white shadow-md text-secondary tab-active";
-        encryptTab.className = "flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-300 text-gray-400 hover:text-gray-600 hover:bg-white/50";
-        
-        // 添加淡入淡出效果
-        encryptFunctions.classList.add('opacity-0');
-        setTimeout(() => {
-            encryptFunctions.classList.add('hidden');
-            decryptFunctions.classList.remove('hidden');
-            setTimeout(() => {
-                decryptFunctions.classList.remove('opacity-0');
-            }, 50);
-        }, 200);
-        
-        resultStatus.textContent = "模式: 解码";
-        resultStatus.classList.add('text-secondary');
-        resultStatus.classList.add('animate-pulse');
-        setTimeout(() => resultStatus.classList.remove('animate-pulse'), 500);
-    });
-
     const setResultDisplayMode = (mode) => {
-        if (mode === 'tree') {
-            resultText.classList.add('hidden');
-            resultJsonPanel.classList.remove('hidden');
-            return;
-        }
-        resultText.classList.remove('hidden');
-        resultJsonPanel.classList.add('hidden');
+        const showTree = mode === 'tree';
+        resultText.classList.toggle('hidden', showTree);
+        resultJsonPanel.classList.toggle('hidden', !showTree);
+        resultViewToggle.classList.toggle('hidden', !jsonTreeAvailable);
+        resultViewBtns.forEach(btn => {
+            btn.classList.toggle('codec-tool-btn-active', btn.dataset.view === mode);
+        });
+    };
+
+    const updateActionButtons = () => {
+        const disabled = resultFailed || resultStale || !resultText.value;
+        transferToInputBtn.disabled = disabled;
+        copyResultBtn.disabled = disabled;
     };
 
     clearBtn.addEventListener('click', () => {
+        clearTimeout(autoRunTimer);
+        autoRunTimer = null;
         inputText.value = '';
         resultText.value = '';
         inputCharCount.textContent = '0 chars';
-        setResultDisplayMode('text');
+        resultFailed = false;
+        resultStale = false;
+        jsonTreeAvailable = false;
         resultJsonTree.innerHTML = '';
-        resultStatus.textContent = "内容已清空";
+        setResultDisplayMode('text');
+        setResultStatus('等待输入');
+        updateActionButtons();
+        inputText.dispatchEvent(new Event('change', { bubbles: true }));
         inputText.focus();
     });
 
     const copyToClipboard = async () => {
         const value = resultText.value;
-        if (!value) {
-            resultStatus.textContent = "无内容复制";
+        if (resultFailed || resultStale || !value) {
+            setResultStatus(resultFailed ? '处理失败，无可复制的有效结果' : resultStale ? '输入已变更，请等待重新计算' : '无内容复制', resultFailed ? 'text-danger' : 'text-warning');
             return;
         }
         try {
@@ -404,18 +345,41 @@
                 tempTextArea.style.left = '-9999px';
                 document.body.appendChild(tempTextArea);
                 tempTextArea.select();
-                document.execCommand('copy');
+                const copied = document.execCommand('copy');
                 document.body.removeChild(tempTextArea);
+                if (!copied) throw new Error('execCommand copy failed');
             }
-            const originalText = resultStatus.textContent;
-            resultStatus.textContent = "✓ 已成功复制到剪贴板";
-            setTimeout(() => { resultStatus.textContent = originalText; }, 2000);
+            const prev = { ...lastStatus };
+            setResultStatus('✓ 已成功复制到剪贴板', 'text-success');
+            copyResetTimer = setTimeout(() => {
+                copyResetTimer = null;
+                if (resultStatus.textContent === '✓ 已成功复制到剪贴板') {
+                    setResultStatus(prev.text, prev.tone);
+                }
+            }, 2000);
         } catch (e) {
-            resultStatus.textContent = "复制失败";
+            setResultStatus('复制失败', 'text-danger');
         }
     };
 
     copyResultBtn.addEventListener('click', copyToClipboard);
+
+    transferToInputBtn.addEventListener('click', () => {
+        if (resultFailed || resultStale || !resultText.value) return;
+        clearTimeout(autoRunTimer);
+        autoRunTimer = null;
+        inputText.value = resultText.value;
+        inputCharCount.textContent = `${inputText.value.length} chars`;
+        inputText.dispatchEvent(new Event('change', { bubbles: true }));
+        setResultExpanded(false);
+        inputText.focus();
+        setResultStatus('已转为输入，请选择下一步功能');
+    });
+
+    resultViewToggle.addEventListener('click', (e) => {
+        const view = e.target.dataset.view;
+        if (view) setResultDisplayMode(view);
+    });
 
     // 放大/还原结果区
     const setResultExpanded = (expanded) => {
@@ -467,129 +431,283 @@
         };
 
         const parseHexBytes = (str) => {
-            const compact = str.replace(/\s+/g, '');
-            if (/^(%[0-9a-fA-F]{2})+$/.test(compact)) {
-                return compact.match(/[0-9a-fA-F]{2}/g).map((hex) => parseInt(hex, 16));
+            const trimmed = str.trim();
+            let bytes;
+            if (!trimmed) {
+                throw new Error('请输入十六进制字节（如 B2E2CAD4 / B2 E2 CA D4 / %B2%E2%CA%D4）');
             }
-            const normalized = str.replace(/0x/gi, '').replace(/[%\s,]+/g, '');
-            if (!/^[0-9a-fA-F]+$/.test(normalized) || normalized.length % 2 !== 0) {
-                throw new Error('请输入合法十六进制字节（如 B2E2CAD4 / B2 E2 CA D4 / %B2%E2%CA%D4）');
+            if (trimmed.includes('%')) {
+                if (!/^%[0-9a-fA-F]{2}(?:\s*%[0-9a-fA-F]{2})*$/.test(trimmed)) {
+                    throw new Error('请输入合法十六进制字节（如 B2E2CAD4 / B2 E2 CA D4 / %B2%E2%CA%D4）');
+                }
+                bytes = trimmed.match(/%[0-9a-fA-F]{2}/g).map((token) => parseInt(token.slice(1), 16));
+            } else {
+                const normalized = trimmed.replace(/0x/gi, '').replace(/[\s,]+/g, '');
+                if (!/^[0-9a-fA-F]+$/.test(normalized) || normalized.length % 2 !== 0) {
+                    throw new Error('请输入合法十六进制字节（如 B2E2CAD4 / B2 E2 CA D4 / %B2%E2%CA%D4）');
+                }
+                bytes = [];
+                for (let i = 0; i < normalized.length; i += 2) {
+                    bytes.push(parseInt(normalized.slice(i, i + 2), 16));
+                }
             }
-            const bytes = [];
-            for (let i = 0; i < normalized.length; i += 2) {
-                bytes.push(parseInt(normalized.slice(i, i + 2), 16));
+            for (let i = 0; i < bytes.length; i++) {
+                const byte = bytes[i];
+                if (byte <= 0x7F) continue;
+                const next = bytes[i + 1];
+                if (byte < 0xA1 || byte > 0xF7 || next === undefined || next < 0xA1 || next > 0xFE) {
+                    throw new Error('包含非 GB2312 字节序列');
+                }
+                i++;
             }
             return bytes;
         };
 
         return {
             encode: (str) => {
-                if (!init()) return initError;
+                if (!init()) throw new Error(initError);
                 const bytes = [];
                 for (const ch of str) {
                     const hex = charToHex.get(ch);
-                    if (!hex) return `GB2312编码失败：包含不支持字符 "${ch}"`;
+                    if (!hex) throw new Error(`GB2312编码失败：包含不支持字符 "${ch}"`);
                     bytes.push(hex);
                 }
                 return bytes.join(' ');
             },
             decode: (str) => {
-                if (!init()) return initError;
+                if (!init()) throw new Error(initError);
                 try {
                     const bytes = parseHexBytes(str);
                     return decoder.decode(new Uint8Array(bytes));
                 } catch (e) {
-                    return `GB2312解码失败：${e.message}`;
+                    throw new Error(`GB2312解码失败：${e.message}`);
                 }
             }
         };
     })();
 
+    const decodeUtf8Strict = (bytes) => new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+
+    const formatJsonPreservingNumbers = (text) => {
+        let out = '';
+        let indent = 0;
+        let inString = false;
+        let escaped = false;
+        const newline = () => '\n' + '  '.repeat(indent);
+        for (let i = 0; i < text.length; i++) {
+            const ch = text[i];
+            if (inString) {
+                out += ch;
+                if (escaped) escaped = false;
+                else if (ch === '\\') escaped = true;
+                else if (ch === '"') inString = false;
+                continue;
+            }
+            if (ch === '"') {
+                inString = true;
+                out += ch;
+                continue;
+            }
+            if (ch === '{' || ch === '[') {
+                let j = i + 1;
+                while (j < text.length && /\s/.test(text[j])) j++;
+                const close = ch === '{' ? '}' : ']';
+                if (text[j] === close) {
+                    out += ch + close;
+                    i = j;
+                    continue;
+                }
+                indent++;
+                out += ch + newline();
+            } else if (ch === '}' || ch === ']') {
+                indent = Math.max(0, indent - 1);
+                out += newline() + ch;
+            } else if (ch === ',') {
+                out += ',' + newline();
+            } else if (ch === ':') {
+                out += ': ';
+            } else if (!/\s/.test(ch)) {
+                out += ch;
+            }
+        }
+        return out;
+    };
+
     const codecFunctions = {
         unicodeEncode: (str) => str.split('').map(char => {
+            if (char === '\\') return '\\\\';
             const code = char.charCodeAt(0);
             return code > 127 ? `\\u${code.toString(16).padStart(4, '0')}` : char;
         }).join(''),
         urlEncode: (str) => encodeURIComponent(str),
         utf16Encode: (str) => str.split('').map(char => {
             const code = char.charCodeAt(0);
-            return `\\x${code.toString(16).padStart(2, '0')}`;
+            return `\\x${code.toString(16).padStart(4, '0')}`;
         }).join(''),
         base64Encode: (str) => btoa(unescape(encodeURIComponent(str))),
         md5Compute: (str) => md5(str),
-        hexEncode: (str) => {
-            let hex = '';
-            for (let i = 0; i < str.length; i++) hex += str.charCodeAt(i).toString(16).padStart(2, '0');
-            return hex.toUpperCase();
-        },
+        hexEncode: (str) => Array.from(new TextEncoder().encode(str), byte => byte.toString(16).padStart(2, '0')).join('').toUpperCase(),
         sha1Encrypt: (str) => sha1(str),
         htmlNormalEncode: (str) => {
             const escapeMap = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
             return str.replace(/[&<>\"']/g, match => escapeMap[match]);
         },
-        htmlDeepEncode: (str) => str.split('').map(char => `&#${char.charCodeAt(0)};`).join(''),
-        htmlToJs: (str) => str.replace(/[\\'"\n\r\t]/g, match => {
-            const escapeMap = {'\\': '\\\\', "'": "\\'", '"': '\\"', '\n': '\\n', '\r': '\\r', '\t': '\\t'};
+        htmlDeepEncode: (str) => Array.from(str).map(char => `&#${char.codePointAt(0)};`).join(''),
+        htmlToJs: (str) => str.replace(/[\\'"\n\r\t\b\f\x0b\u2028\u2029]/g, match => {
+            const escapeMap = {'\\': '\\\\', "'": "\\'", '"': '\\"', '\n': '\\n', '\r': '\\r', '\t': '\\t', '\b': '\\b', '\f': '\\f', '\x0b': '\\v', '\u2028': '\\u2028', '\u2029': '\\u2029'};
             return escapeMap[match] || match;
-        }),
+        }).replace(/<\//g, '<\\/'),
         gzipCompress: (str) => {
             const uint8Array = new TextEncoder().encode(str);
             const compressed = pako.gzip(uint8Array);
-            return btoa(String.fromCharCode.apply(null, compressed));
+            let binary = '';
+            const chunkSize = 0x8000;
+            for (let i = 0; i < compressed.length; i += chunkSize) {
+                binary += String.fromCharCode.apply(null, compressed.subarray(i, i + chunkSize));
+            }
+            return btoa(binary);
         },
-        unicodeDecode: (str) => str.replace(/\\u([\d\w]{4})/gi, (match, hex) => String.fromCharCode(parseInt(hex, 16))),
-        urlDecode: (str) => { try { return decodeURIComponent(str); } catch (e) { return "URL解码失败"; } },
-        utf16Decode: (str) => str.replace(/\\x([\d\w]{2})/gi, (match, hex) => String.fromCharCode(parseInt(hex, 16))),
-        base64Decode: (str) => { try { return decodeURIComponent(escape(atob(str))); } catch (e) { return "Base64解码失败"; } },
-        hexDecode: (str) => {
+        unicodeDecode: (str) => str.replace(/\\\\|\\u([0-9a-fA-F]{4})/g, (match, hex) => hex ? String.fromCharCode(parseInt(hex, 16)) : '\\'),
+        urlDecode: (str) => decodeURIComponent(str),
+        utf16Decode: (str) => str.replace(/\\x([0-9a-fA-F]{4})|\\x([0-9a-fA-F]{2})(?![0-9a-fA-F])/g, (match, hex4, hex2) => String.fromCharCode(parseInt(hex4 || hex2, 16))),
+        base64Decode: (str) => {
+            let binary;
             try {
-                let strClean = str.replace(/\s+/g, '');
-                let result = '';
-                for (let i = 0; i < strClean.length; i += 2) result += String.fromCharCode(parseInt(strClean.substr(i, 2), 16));
-                return result;
-            } catch (e) { return "HEX解码失败"; }
+                binary = atob(str.replace(/\s+/g, ''));
+            } catch (e) {
+                throw new Error('Base64 内容不合法');
+            }
+            const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+            try {
+                return decodeUtf8Strict(bytes);
+            } catch (e) {
+                throw new Error('Base64 解码后不是有效的 UTF-8 文本');
+            }
+        },
+        hexDecode: (str) => {
+            const clean = str.replace(/\s+/g, '');
+            if (!/^[0-9a-fA-F]*$/.test(clean) || clean.length % 2 !== 0) {
+                throw new Error('HEX 解码失败：请输入偶数位十六进制字符串');
+            }
+            const bytes = new Uint8Array(clean.length / 2);
+            for (let i = 0; i < clean.length; i += 2) bytes[i / 2] = parseInt(clean.slice(i, i + 2), 16);
+            try {
+                return decodeUtf8Strict(bytes);
+            } catch (e) {
+                throw new Error('HEX 解码后不是有效的 UTF-8 文本');
+            }
         },
         htmlEntityDecode: (str) => {
-            const tempDiv = document.createElement('div');
-            tempDiv.innerHTML = str;
-            return tempDiv.textContent || tempDiv.innerText;
+            const textarea = document.createElement('textarea');
+            textarea.innerHTML = str;
+            return textarea.value;
         },
         urlParamsParse: (str) => {
-            try {
-                const paramsStr = str.includes('?') ? str.split('?')[1] : str;
-                const params = new URLSearchParams(paramsStr);
-                let result = '{\n';
-                params.forEach((value, key) => { result += `  "${key}": "${value.replace(/"/g, '\\"')}",\n`; });
-                return result.slice(0, -2) + '\n}';
-            } catch (e) { return "URL参数解析失败"; }
+            let source = str.trim();
+            const hashIndex = source.indexOf('#');
+            if (hashIndex !== -1) source = source.slice(0, hashIndex);
+            let query = source;
+            if (source.startsWith('?')) {
+                query = source.slice(1);
+            } else if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(source) || source.startsWith('/')) {
+                const queryIndex = source.indexOf('?');
+                query = queryIndex === -1 ? '' : source.slice(queryIndex + 1);
+            }
+            if (!query) return '{}';
+            query.split('&').forEach(part => {
+                if (!part) return;
+                const eqIndex = part.indexOf('=');
+                const rawKey = eqIndex === -1 ? part : part.slice(0, eqIndex);
+                const rawValue = eqIndex === -1 ? '' : part.slice(eqIndex + 1);
+                try {
+                    decodeURIComponent(rawKey.replace(/\+/g, ' '));
+                    decodeURIComponent(rawValue.replace(/\+/g, ' '));
+                } catch (e) {
+                    throw new Error('URL 参数包含非法百分号编码或无效 UTF-8');
+                }
+            });
+            const params = new URLSearchParams(query);
+            const result = Object.create(null);
+            params.forEach((value, key) => {
+                if (Object.prototype.hasOwnProperty.call(result, key)) {
+                    result[key] = Array.isArray(result[key]) ? [...result[key], value] : [result[key], value];
+                } else {
+                    result[key] = value;
+                }
+            });
+            return JSON.stringify(result, null, 4);
         },
         jwtDecode: (str) => {
-            try {
-                const parts = str.split('.');
-                if (parts.length !== 3) return "无效JWT格式";
-                const header = JSON.parse(atob(parts[0].replace(/-/g, '+').replace(/_/g, '/')));
-                const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
-                return `=== Header ===\n${JSON.stringify(header, null, 2)}\n\n=== Payload ===\n${JSON.stringify(payload, null, 2)}`;
-            } catch (e) { return "JWT解码失败"; }
+            const parts = str.trim().split('.');
+            if (parts.length !== 3) throw new Error('无效的 JWT 格式');
+            const partPattern = /^[A-Za-z0-9_-]+={0,2}$/;
+            if (!partPattern.test(parts[0]) || !partPattern.test(parts[1]) || (parts[2] && !partPattern.test(parts[2]))) {
+                throw new Error('无效的 JWT 格式');
+            }
+            const decodePart = (part) => {
+                const padded = part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=');
+                let binary;
+                try {
+                    binary = atob(padded);
+                } catch (e) {
+                    throw new Error('JWT 内容不是有效的 Base64URL');
+                }
+                let text;
+                try {
+                    text = decodeUtf8Strict(Uint8Array.from(binary, char => char.charCodeAt(0)));
+                } catch (e) {
+                    throw new Error('JWT 内容不是有效的 UTF-8 文本');
+                }
+                try {
+                    JSON.parse(text);
+                } catch (e) {
+                    throw new Error('JWT 内容不是有效的 JSON');
+                }
+                return formatJsonPreservingNumbers(text);
+            };
+            const header = decodePart(parts[0]);
+            const payload = decodePart(parts[1]);
+            return `=== Header ===\n${header}\n\n=== Payload ===\n${payload}`;
         },
         cookieFormat: (str) => {
-            try {
-                const cookies = str.split(';').map(c => c.trim());
-                let result = '{\n';
-                cookies.forEach(c => {
-                    const [key, value] = c.split('=');
-                    if (key) result += `  "${key}": "${value || ''}",\n`;
-                });
-                return result.slice(0, -2) + '\n}';
-            } catch (e) { return "Cookie格式化失败"; }
+            const result = Object.create(null);
+            str.split(';').forEach(part => {
+                const item = part.trim();
+                if (!item) return;
+                const index = item.indexOf('=');
+                const key = (index === -1 ? item : item.slice(0, index)).trim();
+                const value = index === -1 ? '' : item.slice(index + 1).trim();
+                if (!key) return;
+                if (Object.prototype.hasOwnProperty.call(result, key)) {
+                    result[key] = Array.isArray(result[key]) ? [...result[key], value] : [result[key], value];
+                } else {
+                    result[key] = value;
+                }
+            });
+            return JSON.stringify(result, null, 4);
         },
         gzipDecompress: (str) => {
+            let binary;
             try {
-                const binary = atob(str);
-                const uint8Array = new Uint8Array(binary.length);
-                for (let i = 0; i < binary.length; i++) uint8Array[i] = binary.charCodeAt(i);
-                return pako.ungzip(uint8Array, { to: 'string' });
-            } catch (e) { return "Gzip解压失败"; }
+                binary = atob(str.trim());
+            } catch (e) {
+                throw new Error('Gzip 内容不是有效的 Base64');
+            }
+            const uint8Array = Uint8Array.from(binary, char => char.charCodeAt(0));
+            let decompressed;
+            try {
+                decompressed = pako.ungzip(uint8Array);
+            } catch (e) {
+                throw new Error('Gzip 解压失败，请输入压缩后的 Base64 内容');
+            }
+            if (!(decompressed instanceof Uint8Array)) {
+                throw new Error('Gzip 解压失败，请输入完整有效的压缩内容');
+            }
+            try {
+                return decodeUtf8Strict(decompressed);
+            } catch (e) {
+                throw new Error('Gzip 解压结果不是有效的 UTF-8 文本');
+            }
         },
         gb2312Encode: (str) => gb2312Codec.encode(str),
         gb2312Decode: (str) => gb2312Codec.decode(str)
@@ -608,19 +726,6 @@
         'gzipDecompress',
         'gb2312Decode'
     ]);
-
-    const formatJsonIfNeeded = (result, funcName) => {
-        if (!decodeFunctionNames.has(funcName) || typeof result !== 'string') return result;
-        const trimmed = result.trim();
-        if (!trimmed) return result;
-        try {
-            const parsed = JSON.parse(trimmed);
-            return JSON.stringify(parsed, null, 4);
-        } catch (e) {
-            // 非 JSON 保持原样
-        }
-        return result;
-    };
 
     const escapeHtml = (text) => String(text)
         .replace(/&/g, '&amp;')
@@ -674,12 +779,12 @@
             : obj;
         const labelKey = findSummaryLabelKey(candidate);
         const labelValue = labelKey ? String(candidate[labelKey]).slice(0, 40) : '';
-        return `(${count} ${unit}${labelValue ? ` · ${labelKey}: ${escapeHtml(labelValue)}` : ''})`;
+        return `(${count} ${unit}${labelValue ? ` · ${escapeHtml(labelKey)}: ${escapeHtml(labelValue)}` : ''})`;
     };
 
-    const buildTreeHtml = (obj, parentPath = []) => {
+    const buildTreeHtml = (obj, parentPath = ['root']) => {
         let html = '';
-        const currentPath = parentPath.join('.');
+        const currentPath = parentPath.join('/');
         if (Array.isArray(obj)) {
             const count = obj.length;
             html += `<span class="fe-bracket">[</span> `;
@@ -687,7 +792,7 @@
             html += `<span class="fe-collapse-note text-gray-400 text-xs" data-path="${currentPath}" style="display:none">${getCollapseSummary(obj)}</span>`;
             html += `<div class="fe-tree-children" data-path="${currentPath}" style="display:block;">`;
             obj.forEach((item, index) => {
-                const path = [...parentPath, `arr_${index}`];
+                const path = [...parentPath, `i${index}`];
                 html += `<div class="fe-tree-row">`;
                 html += `<span class="fe-key">[${index}]</span>: `;
                 html += typeof item === 'object' && item !== null ? buildTreeHtml(item, path) : formatPrimitive(item);
@@ -706,7 +811,7 @@
             html += `<div class="fe-tree-children" data-path="${currentPath}" style="display:block;">`;
             keys.forEach((key, index) => {
                 const value = obj[key];
-                const path = [...parentPath, key.replace(/\W/g, '_')];
+                const path = [...parentPath, `k${encodeURIComponent(key)}`];
                 html += `<div class="fe-tree-row">`;
                 html += `<span class="fe-key">"${escapeHtml(key)}"</span>: `;
                 html += typeof value === 'object' && value !== null ? buildTreeHtml(value, path) : formatPrimitive(value);
@@ -741,25 +846,52 @@
         };
     };
 
+    const hasUnsafeJsonInteger = (text) => {
+        let inString = false;
+        let escaped = false;
+        for (let i = 0; i < text.length; i++) {
+            const ch = text[i];
+            if (inString) {
+                if (escaped) escaped = false;
+                else if (ch === '\\') escaped = true;
+                else if (ch === '"') inString = false;
+                continue;
+            }
+            if (ch === '"') {
+                inString = true;
+                continue;
+            }
+            if (ch === '-' || (ch >= '0' && ch <= '9')) {
+                let j = i;
+                if (text[j] === '-') j++;
+                const start = j;
+                while (j < text.length && text[j] >= '0' && text[j] <= '9') j++;
+                if (j - start >= 16 && (j >= text.length || !/[.eE]/.test(text[j]))) return true;
+                i = j - 1;
+            }
+        }
+        return false;
+    };
+
     const renderResultJsonTree = (jsonText, funcName) => {
-        if (!decodeFunctionNames.has(funcName)) {
+        jsonTreeAvailable = false;
+        resultJsonTree.innerHTML = '';
+        if (!decodeFunctionNames.has(funcName) || hasUnsafeJsonInteger(jsonText)) {
             setResultDisplayMode('text');
-            resultJsonTree.innerHTML = '';
             return;
         }
         try {
             const parsed = JSON.parse(jsonText);
             if (typeof parsed !== 'object' || parsed === null) {
                 setResultDisplayMode('text');
-                resultJsonTree.innerHTML = '';
                 return;
             }
             resultJsonTree.innerHTML = buildTreeHtml(parsed);
             bindTreeToggleEvents();
+            jsonTreeAvailable = true;
             setResultDisplayMode('tree');
         } catch (e) {
             setResultDisplayMode('text');
-            resultJsonTree.innerHTML = '';
         }
     };
 
@@ -779,10 +911,30 @@
     collapseJsonBtn.addEventListener('click', () => setAllTreeNodes(false));
 
     const applyBtnActiveStyle = (activeBtn) => {
-        funcBtns.forEach(b => b.classList.remove('bg-primary-light', 'border-primary/20', 'scale-95'));
-        if (!activeBtn) return;
-        activeBtn.classList.add('bg-primary-light', 'border-primary/20', 'scale-95');
-        setTimeout(() => activeBtn.classList.remove('scale-95'), 200);
+        funcBtns.forEach(b => b.classList.remove('bg-primary-light', 'border-primary/20'));
+        if (activeBtn) activeBtn.classList.add('bg-primary-light', 'border-primary/20');
+    };
+
+    const setResultStatus = (text, tone = '') => {
+        if (copyResetTimer) {
+            clearTimeout(copyResetTimer);
+            copyResetTimer = null;
+        }
+        resultStatus.textContent = text;
+        resultStatus.classList.remove('text-success', 'text-danger', 'text-warning', 'text-primary', 'text-secondary', 'animate-pulse');
+        if (tone) resultStatus.classList.add(tone);
+        lastStatus = { text, tone };
+    };
+
+    const clearResult = (statusText = '') => {
+        resultText.value = '';
+        resultFailed = false;
+        resultStale = false;
+        jsonTreeAvailable = false;
+        resultJsonTree.innerHTML = '';
+        setResultDisplayMode('text');
+        if (statusText) setResultStatus(statusText);
+        updateActionButtons();
     };
 
     const runCodec = (funcName, options = {}) => {
@@ -791,83 +943,69 @@
         const func = codecFunctions[funcName];
         if (!targetBtn || typeof func !== 'function') return;
 
-        const inputValue = inputText.value.trim();
-        applyBtnActiveStyle(targetBtn);
+        clearTimeout(autoRunTimer);
+        autoRunTimer = null;
+        const inputValue = inputText.value;
 
         if (!inputValue) {
             if (fromInput) {
-                resultText.value = '';
-                setResultDisplayMode('text');
-                resultJsonTree.innerHTML = '';
-                resultStatus.textContent = "等待输入...";
+                clearResult('等待输入...');
                 return;
             }
-            resultStatus.textContent = "⚠ 请输入内容";
-            resultStatus.classList.add('text-warning', 'animate-pulse');
-            setTimeout(() => resultStatus.classList.remove('text-warning', 'animate-pulse'), 1000);
-            resultText.value = '';
-            setResultDisplayMode('text');
-            resultJsonTree.innerHTML = '';
+            setResultStatus('⚠ 请输入内容', 'text-warning');
+            clearResult();
             return;
         }
 
-        setResultDisplayMode('text');
-        resultStatus.textContent = "处理中...";
-        resultStatus.classList.add('animate-pulse', 'text-primary');
-        resultText.value = "正在处理，请稍候...";
+        applyBtnActiveStyle(targetBtn);
+        try {
+            const result = String(func(inputValue));
+            resultText.value = result;
+            resultFailed = false;
+            resultStale = false;
+            renderResultJsonTree(result, funcName);
+            updateActionButtons();
+            setResultStatus(`成功: ${targetBtn.textContent.trim()}`, 'text-success');
+        } catch (e) {
+            resultText.value = `执行失败: ${e.message}`;
+            resultFailed = true;
+            resultStale = false;
+            jsonTreeAvailable = false;
+            resultJsonTree.innerHTML = '';
+            setResultDisplayMode('text');
+            updateActionButtons();
+            setResultStatus('执行失败', 'text-danger');
+        }
+    };
 
-        setTimeout(() => {
-            try {
-                const result = formatJsonIfNeeded(func(inputValue), funcName);
-                resultText.classList.add('opacity-0');
-                setTimeout(() => {
-                    resultText.value = result;
-                    renderResultJsonTree(result, funcName);
-                    resultText.classList.remove('opacity-0');
-                }, 100);
-
-                resultStatus.textContent = `成功: ${targetBtn.textContent.trim()}`;
-                resultStatus.classList.remove('animate-pulse');
-                resultStatus.classList.add('text-success');
-                setTimeout(() => resultStatus.classList.remove('text-success'), 1500);
-            } catch (e) {
-                resultText.value = `执行出错: ${e.message}`;
-                setResultDisplayMode('text');
-                resultJsonTree.innerHTML = '';
-                resultStatus.textContent = "执行出错";
-                resultStatus.classList.remove('animate-pulse');
-                resultStatus.classList.add('text-danger');
-                setTimeout(() => resultStatus.classList.remove('text-danger'), 1500);
-            }
-        }, 300);
+    const selectFunc = (funcName, options = {}) => {
+        const { run = true } = options;
+        if (!codecFunctions[funcName]) return;
+        lastSelectedFunc = funcName;
+        try { localStorage.setItem(LAST_FUNC_STORAGE_KEY, funcName); } catch (e) {}
+        applyBtnActiveStyle(document.querySelector(`.func-btn[data-func="${funcName}"]`));
+        if (run) runCodec(funcName);
     };
 
     funcBtns.forEach(btn => {
         btn.addEventListener('click', () => {
-            const funcName = btn.getAttribute('data-func');
-            lastSelectedFunc = funcName;
-            localStorage.setItem(LAST_FUNC_STORAGE_KEY, funcName);
-            runCodec(funcName);
+            selectFunc(btn.getAttribute('data-func'));
         });
     });
 
     inputText.addEventListener('input', () => {
+        resultStale = true;
+        updateActionButtons();
         if (!lastSelectedFunc) return;
-        if (autoRunTimer) clearTimeout(autoRunTimer);
+        clearTimeout(autoRunTimer);
         autoRunTimer = setTimeout(() => {
             runCodec(lastSelectedFunc, { fromInput: true });
-        }, 250);
+        }, 150);
     });
 
-    if (lastSelectedFunc && codecFunctions[lastSelectedFunc]) {
-        const decodeSet = decodeFunctionNames;
-        if (decodeSet.has(lastSelectedFunc)) {
-            decryptTab.click();
-        } else {
-            encryptTab.click();
-        }
-        applyBtnActiveStyle(document.querySelector(`.func-btn[data-func="${lastSelectedFunc}"]`));
-    }
+    const initialFunc = lastSelectedFunc && codecFunctions[lastSelectedFunc] ? lastSelectedFunc : 'base64Encode';
+    selectFunc(initialFunc, { run: false });
+    setResultStatus('等待输入');
 </script>
 <script src="scripts/form-persist.js"></script>
 </body>
