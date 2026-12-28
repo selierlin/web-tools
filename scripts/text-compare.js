@@ -16,7 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const style = getComputedStyle(left.input);
     const lineHeight = parseFloat(style.lineHeight), padding = parseFloat(style.paddingTop);
     const tools = $('diffTools'), progress = $('progressText'), search = $('searchInput');
-    let blocks = [], current = 0, reason = '', undo, timer, noticeTimer, searchTimer, query;
+    let blocks = [], sites = [], current = 0, reason = '', undo, timer, noticeTimer, searchTimer, query;
     let json, message;
 
     function status(text, error = false) {
@@ -96,7 +96,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const change = pane.changes.get(i);
             const invalid = i === pane.invalidLine;
             if (change || invalid) {
-                const cls = invalid ? 'invalid' : change.block === current ? 'current' : '';
+                const cls = invalid ? 'invalid' : change.site === current ? 'current' : '';
                 stripes += `<i class="${cls}" style="top:${pos}px;height:${lineHeight}px"></i>`;
             }
             labels.push(change || invalid ? `<b>${i + 1}</b>` : i + 1);
@@ -116,7 +116,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function navigate(index, jump = false) {
-        const count = blocks.length;
+        const count = sites.length;
         current = Math.max(0, Math.min(index, count - 1));
         $('prevChange').disabled = !current;
         $('nextChange').disabled = current + 1 >= count;
@@ -126,7 +126,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const hadFocus = list.contains(document.activeElement);
         list.parentElement.hidden = !count;
         const start = Math.max(0, current - 30);
-        list.innerHTML = blocks.slice(start, start + 80).map(({ a, b }, n) => {
+        list.innerHTML = sites.slice(start, start + 80).map(({ a, b }, n) => {
             const id = start + n;
             const label = a == null ? `B${b + 1}` : b == null ? `A${a + 1}` : a === b ? a + 1 : `${a + 1}/${b + 1}`;
             return `<button data-index="${id}" ${id === current ? 'aria-current="true"' : ''}>${label}</button>`;
@@ -142,8 +142,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         for (const pane of panes) {
             if (jump && count) {
-                const block = blocks[current];
-                const line = pane === left ? block.a ?? block.lineA ?? block.fromA : block.b ?? block.lineB ?? block.fromB;
+                const site = sites[current];
+                const line = pane === left ? site.a ?? site.aPos : site.b ?? site.bPos;
                 scrollToLine(pane, (line - 3) * lineHeight);
             }
             render(pane, true);
@@ -316,6 +316,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const result = errors.length ? { error: errors.join(' ') } : TextCompareDiff.compare(a, b, options);
         blocks = result.blocks || [];
+        sites = [];
         $('summaryBar').hidden = !!result.error || (!a && !b);
         reason = '';
         if (result.error) {
@@ -331,24 +332,40 @@ document.addEventListener('DOMContentLoaded', () => {
             const skipped = options.empty && ((a && totalA < left.lines.length) || (b && totalB < right.lines.length));
             if (json) reason = 'JSON 模式不支持回传。';
             else if (options.sort || options.dedupe || skipped) reason = '排序、去重或忽略实际空行后无法保证原文位置，已禁用回传。';
+            // 每个差异行算一处，导航按行计数；block 仍用于整段回传。
             // Filtered/sorted rows still point to the original physical lines.
+            let afterA = 0, afterB = 0;
             for (const row of result.rows) {
-                if (row.block === undefined) continue;
+                if (row.block === undefined) {
+                    if (row.a) afterA = row.a.number;
+                    if (row.b) afterB = row.b.number;
+                    continue;
+                }
+                const siteIndex = sites.length;
+                sites.push({
+                    block: row.block,
+                    a: row.a ? row.a.number - 1 : null,
+                    b: row.b ? row.b.number - 1 : null,
+                    aPos: row.a ? row.a.number - 1 : afterA,
+                    bPos: row.b ? row.b.number - 1 : afterB
+                });
                 const block = blocks[row.block];
                 if (row.a) {
                     block.a ??= row.a.number - 1;
-                    left.changes.set(row.a.number - 1, { block: row.block, parts: row.left });
+                    left.changes.set(row.a.number - 1, { block: row.block, site: siteIndex, parts: row.left });
+                    afterA = row.a.number;
                 }
                 if (row.b) {
                     block.b ??= row.b.number - 1;
-                    right.changes.set(row.b.number - 1, { block: row.block, parts: row.right });
+                    right.changes.set(row.b.number - 1, { block: row.block, site: siteIndex, parts: row.right });
+                    afterB = row.b.number;
                 }
             }
             blocks.forEach((block, i) => {
                 left.starts.set(block.a ?? block.lineA ?? block.fromA, i);
                 right.starts.set(block.b ?? block.lineB ?? block.fromB, i);
             });
-            const message = !a && !b ? '输入后自动比较。' : blocks.length ? '点击行号定位差异。' : '两侧内容相同。';
+            const message = !a && !b ? '输入后自动比较。' : sites.length ? '点击行号定位差异。' : '两侧内容相同。';
             status([message, reason, result.simplified ? '大段或长行差异已简化，部分仅整行高亮。' : ''].filter(Boolean).join(' '));
         }
         navigate(index);
@@ -369,9 +386,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (toRight) b.splice(fromB, toB - fromB, ...a.slice(fromA, toA));
         else a.splice(fromA, toA - fromA, ...b.slice(fromB, toB));
         const target = toRight ? right : left;
-        undo = { target, value: target.input.value, index };
+        const siteIndex = Math.max(0, sites.findIndex(site => site.block === index));
+        undo = { target, value: target.input.value, index: siteIndex };
         replace(target, (toRight ? b : a).join('\n'));
-        compare(index);
+        compare(siteIndex);
     }
 
     $('prevChange').onclick = () => navigate(current - 1, true);
@@ -382,7 +400,9 @@ document.addEventListener('DOMContentLoaded', () => {
     for (const area of [document.querySelector('.gap'), document.querySelector('.mobile-transfer')]) {
         area.onclick = e => {
             const { to, block } = e.target.dataset;
-            if (to) transfer(Number(block ?? current), to === 'right');
+            if (!to) return;
+            const blockIndex = block !== undefined ? Number(block) : sites[current]?.block;
+            if (blockIndex !== undefined) transfer(blockIndex, to === 'right');
         };
     }
     $('undoBtn').onclick = () => {
@@ -404,10 +424,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 100);
     };
     function updateMode() {
-        json = $('modeJson').checked;
+        json = document.querySelector('input[name="mode"]:checked').value === 'json';
         document.querySelector('.text-options').hidden = json;
         document.querySelector('.json-options').hidden = !json;
         for (const pane of panes) pane.panel.querySelector('[data-action="format"]').hidden = !json;
+        $('undoBtn').hidden = json;
     }
     document.querySelector('.control-panel').onchange = e => {
         if (e.target === search) return;
@@ -515,6 +536,10 @@ document.addEventListener('DOMContentLoaded', () => {
         new ResizeObserver(() => render(pane, true)).observe(input);
     }
     updateMode();
+    for (const pane of panes) {
+        pane.formatError = '';
+        if (json) arrange(pane);
+    }
     updateSearch();
     compare();
 });

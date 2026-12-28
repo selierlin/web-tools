@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>文本对比</title>
+    <title>JSON 对比</title>
     <link rel="stylesheet" href="styles/workbench.css">
-    <link rel="stylesheet" href="styles/text-compare.css?v=20261227d">
+    <link rel="stylesheet" href="styles/text-compare.css?v=20261228a">
 </head>
 <body class="text-compare-page">
 <main class="container">
     <header class="tool-header">
-        <h1>文本对比<span>.</span></h1>
+        <h1>JSON 对比<span>.</span></h1>
         <div id="summaryBar" hidden>
             <span>左侧 <strong id="metricATotal"></strong></span>
             <span>右侧 <strong id="metricBTotal"></strong></span>
@@ -24,17 +24,17 @@
 
     <section class="control-panel" aria-label="比较选项">
         <div class="mode-switch">
-            <label><input type="radio" name="mode" id="modeLine" value="line" checked>逐行比较</label>
-            <label><input type="radio" name="mode" id="modeJson" value="json">JSON 比较</label>
+            <label><input type="radio" name="mode" value="json" checked>JSON 比较</label>
+            <label><input type="radio" name="mode" value="line">文本比较</label>
         </div>
-        <div class="text-options">
+        <div class="text-options" hidden>
             <label><input type="checkbox" id="optTrim">忽略首尾空格</label>
             <label><input type="checkbox" id="optCase">忽略大小写</label>
             <label><input type="checkbox" id="optEmpty">忽略空行</label>
             <label><input type="checkbox" id="optDedupe">去重后比较</label>
             <label><input type="checkbox" id="optSort">排序后比较</label>
         </div>
-        <div class="json-options" hidden>
+        <div class="json-options">
             <label><input type="checkbox" id="optJsonSort" checked>JSON 排序</label>
             <label><input type="checkbox" id="optJsonFormat" checked>JSON 格式化</label>
         </div>
@@ -49,7 +49,7 @@
         <div class="mobile-transfer">
             <button data-to="right">A → B</button><button data-to="left">B → A</button>
         </div>
-        <button id="undoBtn" disabled>撤销回传</button>
+        <button id="undoBtn" disabled title="恢复上一次 A→B / B→A 回传前的目标侧内容，仅支持撤销最近一次">撤销上次回传</button>
     </nav>
 
     <div class="compare-content">
@@ -96,8 +96,8 @@
     </div>
     <footer id="progressText" role="status" aria-live="polite"></footer>
 </main>
-<script src="scripts/text-compare-diff.js?v=20261227d"></script>
+<script src="scripts/text-compare-diff.js?v=20261228a"></script>
 <script src="scripts/form-persist.js"></script>
-<script src="scripts/text-compare.js?v=20261227d"></script>
+<script src="scripts/text-compare.js?v=20261228a"></script>
 </body>
 </html>
