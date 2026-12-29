@@ -139,7 +139,7 @@
         }
     </style>
     <link rel="stylesheet" href="styles/workbench.css">
-    <link rel="stylesheet" href="styles/codec.css?v=20261228c">
+    <link rel="stylesheet" href="styles/codec.css?v=20261229">
 </head>
 <body class="codec-page bg-gray-50 text-dark font-sans min-h-screen flex flex-col antialiased">
 
@@ -284,6 +284,7 @@
     let lastSelectedFunc = '';
     try { lastSelectedFunc = localStorage.getItem(LAST_FUNC_STORAGE_KEY) || ''; } catch (e) {}
     let autoRunTimer = null;
+    let recTimer = null;
     let resultFailed = false;
     let jsonTreeAvailable = false;
     let resultStale = false;
@@ -314,6 +315,8 @@
     clearBtn.addEventListener('click', () => {
         clearTimeout(autoRunTimer);
         autoRunTimer = null;
+        clearTimeout(recTimer);
+        recTimer = null;
         inputText.value = '';
         resultText.value = '';
         inputCharCount.textContent = '0 chars';
@@ -324,6 +327,7 @@
         setResultDisplayMode('text');
         setResultStatus('等待输入');
         updateActionButtons();
+        refreshRecommendations();
         inputText.dispatchEvent(new Event('change', { bubbles: true }));
         inputText.focus();
     });
@@ -370,6 +374,7 @@
         autoRunTimer = null;
         inputText.value = resultText.value;
         inputCharCount.textContent = `${inputText.value.length} chars`;
+        refreshRecommendations();
         inputText.dispatchEvent(new Event('change', { bubbles: true }));
         setResultExpanded(false);
         inputText.focus();
@@ -727,6 +732,182 @@
         'gb2312Decode'
     ]);
 
+    // ---------- 输入格式识别与功能推荐 ----------
+    // 只做轻量格式预判，提示最可能用到的解码功能；不禁用任何按钮
+    const DETECT_MAX_CHARS = 64 * 1024;
+    const RECOMMEND_HINTS = {
+        base64Decode: '检测到输入疑似 Base64，推荐优先尝试',
+        urlDecode: '检测到输入含 URL 编码，推荐优先尝试',
+        unicodeDecode: '检测到输入含 Unicode 转义，推荐优先尝试',
+        utf16Decode: '检测到输入含 \\x 转义，推荐优先尝试',
+        hexDecode: '检测到输入疑似 HEX 编码，推荐优先尝试',
+        gb2312Decode: '检测到输入疑似 GB2312 字节，推荐优先尝试',
+        htmlEntityDecode: '检测到输入含 HTML 实体，推荐优先尝试',
+        gzipDecompress: '检测到输入疑似 Gzip 压缩内容，推荐优先尝试',
+        urlParamsParse: '检测到输入疑似 URL 参数，推荐优先尝试',
+        jwtDecode: '检测到输入疑似 JWT，推荐优先尝试',
+        cookieFormat: '检测到输入疑似 Cookie，推荐优先尝试'
+    };
+
+    const tryCodec = (funcName, text) => {
+        try {
+            return { ok: true, value: String(codecFunctions[funcName](text)) };
+        } catch (e) {
+            return { ok: false };
+        }
+    };
+
+    const isReadableText = (text) => /\S/.test(text) && !/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(text);
+
+    const isValidPercentEncoding = (text) => {
+        try {
+            decodeURIComponent(text);
+            return true;
+        } catch (e) {
+            return false;
+        }
+    };
+
+    const isValidJwtLike = (text) => {
+        const parts = text.split('.');
+        if (parts.length !== 3) return false;
+        const partPattern = /^[A-Za-z0-9_-]+={0,2}$/;
+        if (!partPattern.test(parts[0]) || !partPattern.test(parts[1]) || (parts[2] && !partPattern.test(parts[2]))) return false;
+        try {
+            parts.slice(0, 2).forEach(part => {
+                const padded = part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=');
+                const binary = atob(padded);
+                const decoded = decodeUtf8Strict(Uint8Array.from(binary, ch => ch.charCodeAt(0)));
+                JSON.parse(decoded);
+            });
+            return true;
+        } catch (e) {
+            return false;
+        }
+    };
+
+    const COOKIE_NAME_RE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+    const isCookieLike = (text) => {
+        if (!text.includes('=')) return false;
+        if (text.includes('&') && !text.includes(';')) return false;
+        let pairs = 0;
+        for (const part of text.split(';')) {
+            const item = part.trim();
+            if (!item) continue;
+            const eq = item.indexOf('=');
+            if (eq <= 0) continue;
+            const key = item.slice(0, eq).trim();
+            const value = item.slice(eq + 1).trim();
+            if (!COOKIE_NAME_RE.test(key)) return false;
+            if (!value || value.startsWith('=')) return false;
+            pairs++;
+        }
+        return pairs > 0;
+    };
+
+    const hasHighByteHex = (hex) => {
+        for (let i = 0; i + 1 < hex.length; i += 2) {
+            if (parseInt(hex.slice(i, i + 2), 16) >= 0x80) return true;
+        }
+        return false;
+    };
+
+    const detectRecommendedFuncs = (raw) => {
+        const hits = new Set();
+        const text = raw.trim();
+        if (!text || text.length > DETECT_MAX_CHARS) return hits;
+        const compact = text.replace(/\s+/g, '');
+        const isUrlLike = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/|^\//.test(text);
+
+        // JWT：三段 Base64URL，且前两段能解出合法 JSON（只校验，不格式化输出）
+        if (isValidJwtLike(text)) hits.add('jwtDecode');
+
+        // Base64 / Gzip：共用一次 atob；Gzip 只看压缩头魔数 1F 8B，不真正解压
+        if (compact.length >= 4 && /^[A-Za-z0-9+/]+={0,2}$/.test(compact) && compact.length % 4 !== 1) {
+            let binary = null;
+            try {
+                binary = atob(compact.padEnd(Math.ceil(compact.length / 4) * 4, '='));
+            } catch (e) { /* 不是合法 Base64 */ }
+            if (binary) {
+                if (binary.length >= 18 && binary.charCodeAt(0) === 0x1f && binary.charCodeAt(1) === 0x8b) {
+                    hits.add('gzipDecompress');
+                } else if ((compact.length >= 8 || compact.endsWith('=')) && binary.length) {
+                    try {
+                        const decoded = decodeUtf8Strict(Uint8Array.from(binary, ch => ch.charCodeAt(0)));
+                        if (isReadableText(decoded)) hits.add('base64Decode');
+                    } catch (e) { /* 解码后不是合法 UTF-8 */ }
+                }
+            }
+        }
+
+        // HEX：至少 2 字节且偶数位，解出可读 UTF-8 文本才推荐
+        if (compact.length >= 4 && compact.length % 2 === 0 && /^[0-9a-fA-F]+$/.test(compact)) {
+            const hex = tryCodec('hexDecode', text);
+            if (hex.ok && isReadableText(hex.value)) hits.add('hexDecode');
+        }
+
+        // URL 编码：含 %HH 且原函数能解码
+        if (/%[0-9a-fA-F]{2}/.test(text)) {
+            const url = tryCodec('urlDecode', text);
+            if (url.ok && url.value !== text) hits.add('urlDecode');
+        }
+
+        if (/\\u[0-9a-fA-F]{4}/.test(text)) hits.add('unicodeDecode');
+        if (/\\x[0-9a-fA-F]{4}|\\x[0-9a-fA-F]{2}(?![0-9a-fA-F])/.test(text)) hits.add('utf16Decode');
+
+        // HTML 实体：含实体写法且反转义后内容确实变化
+        if (/&(?:#[0-9]+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]+);/.test(text)) {
+            const entity = tryCodec('htmlEntityDecode', text);
+            if (entity.ok && entity.value !== text) hits.add('htmlEntityDecode');
+        }
+
+        // URL 参数：? 开头、带查询串的 URL，或形如 a=1&b=2 / a=1 的纯参数文本（排除 JSON/HTML/无?URL/JWT）
+        const hasParamPair = /(?:^|[?&])[^=?&\s]+=[^=&\s]+/.test(text);
+        const urlParamsLike = !hits.has('jwtDecode') && (
+            text.startsWith('?')
+            || (text.includes('?') && isUrlLike && !/\s/.test(text))
+            || (hasParamPair && !isUrlLike && (text.includes('&') || !/[{}[\]"<>;\s]/.test(text)))
+        );
+        if (urlParamsLike && isValidPercentEncoding(text)) hits.add('urlParamsParse');
+
+        // Cookie：逐段 key=value，键名符合 token 规则，排除 JSON/HTML/无分号的 query/JWT
+        if (!hits.has('jwtDecode') && isCookieLike(text)) hits.add('cookieFormat');
+
+        // GB2312 解码：HEX / 空格分隔 / 0x / %XX 字节形式，含非 ASCII 字节；
+        // 若同字节已按 UTF-8 解出（HEX/URL 解码命中）则不重复推荐
+        let gbHex = '';
+        const formattedBytes = /[%\s,]|0x/i.test(text);
+        if (/^%[0-9a-fA-F]{2}(?:\s*%[0-9a-fA-F]{2})*$/.test(text)) {
+            const hex = text.match(/%[0-9a-fA-F]{2}/g).map(token => token.slice(1)).join('');
+            if (hasHighByteHex(hex)) gbHex = hex;
+        } else {
+            const normalized = text.replace(/0x/gi, '').replace(/[\s,]+/g, '');
+            const minLength = formattedBytes ? 4 : 8;
+            if (normalized.length >= minLength && normalized.length % 2 === 0
+                && /^[0-9a-fA-F]+$/.test(normalized) && hasHighByteHex(normalized)) {
+                gbHex = normalized;
+            }
+        }
+        if (gbHex && !hits.has('hexDecode') && !hits.has('urlDecode')) {
+            const gb = tryCodec('gb2312Decode', text);
+            if (gb.ok && isReadableText(gb.value)) hits.add('gb2312Decode');
+        }
+
+        return hits;
+    };
+
+    const refreshRecommendations = () => {
+        const hits = detectRecommendedFuncs(inputText.value);
+        funcBtns.forEach(btn => {
+            const funcName = btn.getAttribute('data-func');
+            const recommended = hits.has(funcName);
+            btn.classList.toggle('is-recommended', recommended);
+            const baseTitle = btn.dataset.baseTitle || '';
+            const hint = recommended ? RECOMMEND_HINTS[funcName] || '' : '';
+            btn.title = [baseTitle, hint].filter(Boolean).join(' · ');
+        });
+    };
+
     const escapeHtml = (text) => String(text)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
@@ -988,6 +1169,7 @@
     };
 
     funcBtns.forEach(btn => {
+        btn.dataset.baseTitle = btn.title || '';
         btn.addEventListener('click', () => {
             selectFunc(btn.getAttribute('data-func'));
         });
@@ -996,6 +1178,9 @@
     inputText.addEventListener('input', () => {
         resultStale = true;
         updateActionButtons();
+        // 推荐刷新与自动执行分两个定时器，避免点击功能按钮取消自动执行时把推荐刷新也一并取消
+        clearTimeout(recTimer);
+        recTimer = setTimeout(refreshRecommendations, 150);
         if (!lastSelectedFunc) return;
         clearTimeout(autoRunTimer);
         autoRunTimer = setTimeout(() => {
@@ -1005,6 +1190,7 @@
 
     const initialFunc = lastSelectedFunc && codecFunctions[lastSelectedFunc] ? lastSelectedFunc : 'base64Encode';
     selectFunc(initialFunc, { run: false });
+    refreshRecommendations();
     setResultStatus('等待输入');
 </script>
 <script src="scripts/form-persist.js"></script>

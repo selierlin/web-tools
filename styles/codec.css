@@ -48,12 +48,15 @@
 .codec-main .codec-group-decode .codec-group-badge { color: #98631b; background: #f7ebd7; }
 .codec-main .codec-group-desc { overflow: hidden; color: var(--wb-muted); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
 .codec-main .codec-func-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.codec-main .func-btn { min-height: 34px; padding: 5px 8px !important; border: 1px solid var(--wb-line) !important; border-radius: 5px !important; background: var(--wb-surface) !important; box-shadow: none !important; color: var(--wb-ink) !important; }
+.codec-main .func-btn { position: relative; min-height: 34px; padding: 5px 8px !important; border: 1px solid var(--wb-line) !important; border-radius: 5px !important; background: var(--wb-surface) !important; box-shadow: none !important; color: var(--wb-ink) !important; }
 .codec-main .func-btn span { color: inherit !important; font-weight: 500 !important; font-style: normal !important; font-size: 13px !important; }
 .codec-main .func-btn:hover { color: var(--wb-accent) !important; background: var(--wb-tint) !important; border-color: var(--wb-accent) !important; }
+.codec-main .codec-group-decode .func-btn.is-recommended { border-color: #c8964f !important; border-style: dashed !important; background: #fffaf2 !important; }
 .codec-main .func-btn.bg-primary-light { color: var(--wb-accent) !important; background: var(--wb-tint) !important; border-color: var(--wb-accent) !important; box-shadow: inset 0 0 0 1px var(--wb-accent) !important; font-weight: 600; }
 .codec-main .codec-group-decode .func-btn:hover { color: #8a5715 !important; background: #fbf3e6 !important; border-color: #b9833a !important; }
 .codec-main .codec-group-decode .func-btn.bg-primary-light { color: #8a5715 !important; background: #f7ebd7 !important; border-color: #b9833a !important; box-shadow: inset 0 0 0 1px #b9833a !important; }
+.codec-main .codec-group-decode .func-btn.is-recommended.bg-primary-light { border-style: solid !important; }
+.codec-main .codec-group-decode .func-btn.is-recommended::after { content: '推荐'; position: absolute; top: -6px; right: 4px; padding: 0 3px; border-radius: 3px; background: #b9833a; color: #fff; font-size: 9px; font-weight: 600; line-height: 13px; letter-spacing: .5px; pointer-events: none; }
 .codec-main > .grid > div:last-child > div:last-child { border: 0 !important; min-height: 0 !important; }
 .codec-main #resultJsonPanel { border-top-color: var(--wb-line) !important; background: #f3f7f4 !important; }
 .codec-main #resultJsonPanel:not(.hidden) { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 220px; }
