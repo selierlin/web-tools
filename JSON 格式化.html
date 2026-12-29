@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>JSON 格式化工具</title>
     <link rel="stylesheet" href="styles/workbench.css">
-    <link rel="stylesheet" href="styles/json-format.css?v=20261021">
+    <link rel="stylesheet" href="styles/json-format.css?v=20261229">
     <!--
     <style>
         :root {
@@ -398,6 +398,7 @@
                 <p><b>压缩 JSON</b>：移除空白字符</p>
                 <p><b>树形预览</b>：展开或折叠节点</p>
                 <p><b>双击编辑</b>：直接修改键名或值</p>
+                <p><b>搜索聚焦</b>：搜索键名或值，只看该节点及其子节点</p>
                 <p><b>toString 转换</b>：把 Java bean / Map 打印的 key=value 文本转成 JSON</p>
             </div>
         </aside>
@@ -416,10 +417,19 @@
             <div class="label">
                 <span><b>02</b> 树形预览</span>
                 <div class="output-sub-controls">
+                    <div class="tree-search">
+                        <input type="search" class="tree-search-input" placeholder="搜索键名或值" autocomplete="off" spellcheck="false" aria-label="搜索节点">
+                        <div class="tree-search-dropdown" hidden></div>
+                    </div>
                     <button class="sub-btn" id="expandAllBtn">展开</button>
                     <button class="sub-btn" id="collapseAllBtn">折叠</button>
                     <button class="sub-btn" id="expandOutputBtn" type="button">放大</button>
                 </div>
+            </div>
+            <div class="tree-focus-bar" hidden>
+                <span class="tree-focus-label">当前节点</span>
+                <code class="tree-focus-path"></code>
+                <button type="button" class="sub-btn tree-focus-exit">退出聚焦</button>
             </div>
             <div id="jsonOutputTree" class="json-output-tree"></div>
         </div>
@@ -452,6 +462,8 @@
     const resultTip = document.getElementById('resultTip');
     // toString 转换后的一次性提示，避免被实时格式化的提示覆盖
     let convertNote = '';
+    // 当前是否单文档模式，退出聚焦时找回完整树的渲染参数
+    let lastSingle = false;
 
     function showTip(message, isError = false) {
         const icon = isError ? '⚠ ' : '✓ ';
@@ -888,8 +900,14 @@
         return `${count} ${isArray ? '项' : '属性'} · ${size} · 第 ${seg.line} 行`;
     }
 
+    function updateCaches() {
+        formattedCache = segments.map(seg => JSON.stringify(seg.value, null, 4)).join('\n\n');
+        compressedCache = segments.map(seg => JSON.stringify(seg.value)).join('\n');
+    }
+
     function renderOutput(analysis, options = {}) {
         segments = analysis.segments;
+        lastSingle = !!analysis.single;
         const count = segments.length;
         const single = count === 1 && analysis.single;
         const treeState = options.keepState instanceof Map
@@ -908,8 +926,7 @@
             return;
         }
 
-        formattedCache = segments.map(seg => JSON.stringify(seg.value, null, 4)).join('\n\n');
-        compressedCache = segments.map(seg => JSON.stringify(seg.value)).join('\n');
+        updateCaches();
 
         const maxDepth = single ? null : MULTI_EXPAND_DEPTH;
         jsonOutputTree.innerHTML = segments.map((seg, index) => {
@@ -1024,17 +1041,34 @@
         else if (parent && typeof parent === 'object') delete parent[key];
         else return;
 
-        replaceSegmentValue(index, parsed);
+        // 删掉的正是聚焦节点时，数组下标会前移，必须先退出聚焦，避免误指向下一个元素
+        if (focusedNode && focusedNode.segIndex === index && isSamePath(focusedNode.path, path)) {
+            const saved = savedFullState;
+            clearFocusSilently();
+            replaceSegmentValue(index, parsed, saved ? saved.treeState : null);
+            if (saved) jsonOutputTree.scrollTop = saved.scrollTop;
+        } else {
+            replaceSegmentValue(index, parsed);
+        }
         showTip('已删除所选节点');
     }
 
     // 用新的值替换该段在输入框中的原文切片，其余日志文本保持不动
-    function replaceSegmentValue(index, value) {
+    function replaceSegmentValue(index, value, keepState = true) {
         const seg = segments[index];
         if (!seg) return;
         const formatted = JSON.stringify(value, null, 4);
         jsonInput.value = jsonInput.value.slice(0, seg.start) + formatted + jsonInput.value.slice(seg.end);
-        renderOutput(analyzeInput(), { keepState: true });
+        const analysis = analyzeInput();
+        if (focusedNode) {
+            segments = analysis.segments;
+            lastSingle = !!analysis.single;
+            updateCaches();
+            renderFocusedTree();
+        } else {
+            renderOutput(analysis, { keepState });
+        }
+        if (!treeSearchDropdown.hidden && treeSearchInput.value.trim()) runSearch();
     }
 
     function applyTreeEdit(index, span, path, rawText) {
@@ -1098,7 +1132,7 @@
         input.addEventListener('blur', () => finish(true));
         input.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') { e.preventDefault(); finish(true); }
-            else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+            else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
         });
     }
 
@@ -1182,6 +1216,220 @@
         jsonInput.value = text;
     }
 
+    // ---------- 节点搜索与聚焦 ----------
+    const SEARCH_DEBOUNCE = 200;
+    const SEARCH_LIMIT = 100;
+    const treeSearchInput = document.querySelector('.tree-search-input');
+    const treeSearchDropdown = document.querySelector('.tree-search-dropdown');
+    const treeFocusBar = document.querySelector('.tree-focus-bar');
+    const treeFocusPath = document.querySelector('.tree-focus-path');
+    const treeFocusExit = document.querySelector('.tree-focus-exit');
+    let focusedNode = null;          // 聚焦中的节点 { segIndex, path }，null 表示显示完整树
+    let savedFullState = null;       // 进入聚焦前的完整树折叠状态与滚动位置
+    let searchResults = [];
+    let searchActiveIndex = -1;
+    let searchTimer = null;
+    let searchDropdownOpen = false;
+
+    function formatNodePath(path) {
+        return path.reduce((out, key) => {
+            if (typeof key === 'number') return `${out}[${key}]`;
+            if (/^[A-Za-z_$][\w$]*$/.test(key)) return `${out}.${key}`;
+            return `${out}[${JSON.stringify(key)}]`;
+        }, '$');
+    }
+
+    // 全量搜索：键名 + 基本类型值，忽略大小写包含匹配
+    function collectSearchResults(query) {
+        const lower = query.toLowerCase();
+        const results = [];
+        const walk = (value, path, segIndex) => {
+            if (results.length >= SEARCH_LIMIT) return;
+            if (path.length) {
+                const lastKey = path[path.length - 1];
+                const primitive = value === null || typeof value !== 'object';
+                const hitKey = typeof lastKey === 'string' && lastKey.toLowerCase().includes(lower);
+                const hitValue = primitive && String(value).toLowerCase().includes(lower);
+                if (hitKey || hitValue) results.push({ segIndex, path: path.slice() });
+            }
+            if (value === null || typeof value !== 'object') return;
+            const isArray = Array.isArray(value);
+            Object.keys(value).forEach(key => {
+                path.push(isArray ? Number(key) : key);
+                walk(value[key], path, segIndex);
+                path.pop();
+            });
+        };
+        segments.forEach((seg, segIndex) => walk(seg.value, [], segIndex));
+        return results;
+    }
+
+    function hideSearchDropdown() {
+        treeSearchDropdown.hidden = true;
+        searchDropdownOpen = false;
+    }
+
+    function invalidateSearch() {
+        clearTimeout(searchTimer);
+        searchResults = [];
+        searchActiveIndex = -1;
+        hideSearchDropdown();
+    }
+
+    function runSearch() {
+        clearTimeout(searchTimer);
+        const query = treeSearchInput.value.trim();
+        if (!query) {
+            searchResults = [];
+            searchActiveIndex = -1;
+            hideSearchDropdown();
+            return;
+        }
+        searchResults = collectSearchResults(query);
+        searchActiveIndex = searchResults.length ? 0 : -1;
+        renderSearchDropdown();
+    }
+
+    function renderSearchDropdown() {
+        if (!searchResults.length) {
+            treeSearchDropdown.innerHTML = '<div class="tree-search-empty">未找到匹配节点</div>';
+        } else {
+            treeSearchDropdown.innerHTML = searchResults.map((result, i) => {
+                const segTag = segments.length > 1
+                    ? `<span class="search-result-seg">#${result.segIndex + 1}</span>`
+                    : '';
+                const path = escapeHtml(formatNodePath(result.path));
+                return `<button type="button" class="search-result${i === searchActiveIndex ? ' is-active' : ''}" data-index="${i}">${segTag}<span class="search-result-path">${path}</span></button>`;
+            }).join('');
+        }
+        treeSearchDropdown.hidden = false;
+        searchDropdownOpen = true;
+        treeSearchDropdown.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' });
+    }
+
+    function chooseSearchResult(index) {
+        const result = searchResults[index];
+        if (!result) return;
+        hideSearchDropdown();
+        enterFocus(result.segIndex, result.path);
+    }
+
+    function resolveNodePath(root, path) {
+        let node = root;
+        for (const key of path) {
+            if (node === null || typeof node !== 'object' || !(key in node)) return { found: false };
+            node = node[key];
+        }
+        return { found: true, value: node };
+    }
+
+    function isSamePath(a, b) {
+        return a.length === b.length && a.every((key, i) => key === b[i]);
+    }
+
+    function enterFocus(segIndex, path) {
+        if (!path.length) return;
+        const seg = segments[segIndex];
+        if (!seg || !resolveNodePath(seg.value, path).found) return;
+        if (!focusedNode) {
+            savedFullState = { treeState: captureTreeState(), scrollTop: jsonOutputTree.scrollTop };
+        }
+        focusedNode = { segIndex, path: path.slice() };
+        renderFocusedTree();
+    }
+
+    // 聚焦渲染：保留原始完整 path，现有编辑/删除回写无需任何路径转换
+    function renderFocusedTree() {
+        if (!focusedNode) return;
+        const seg = segments[focusedNode.segIndex];
+        const resolved = seg ? resolveNodePath(seg.value, focusedNode.path) : { found: false };
+        if (!resolved.found) {
+            exitFocus();
+            return;
+        }
+        const { segIndex, path } = focusedNode;
+        const token = pathToken(path);
+        let bodyHtml;
+        if (resolved.value !== null && typeof resolved.value === 'object') {
+            bodyHtml = buildTreeHtml(resolved.value, path, 0, null);
+        } else {
+            const lastKey = path[path.length - 1];
+            const keyHtml = typeof lastKey === 'number'
+                ? `<span class="fe-key">[${lastKey}]</span>`
+                : `<span class="fe-key fe-editable" data-path="${token}" data-edit="key" title="双击修改键名">"${escapeHtml(lastKey)}"</span>`;
+            bodyHtml = `<div class="fe-tree-row">${keyHtml}: ${formatPrimitive(resolved.value, token)}</div>`;
+        }
+        jsonOutputTree.innerHTML = `<section class="json-seg-card is-single" data-seg="${segIndex}"><div class="seg-body">${bodyHtml}</div></section>`;
+        bindTreeEvents();
+        jsonOutputTree.scrollTop = 0;
+        updateFocusBar();
+    }
+
+    function updateFocusBar() {
+        treeFocusBar.hidden = !focusedNode;
+        if (!focusedNode) return;
+        const fullPath = formatNodePath(focusedNode.path);
+        treeFocusPath.textContent = segments.length > 1
+            ? `#${focusedNode.segIndex + 1} · ${fullPath}`
+            : fullPath;
+        treeFocusPath.title = fullPath;
+    }
+
+    // 只清除聚焦状态，不重绘（由调用方决定后续渲染）
+    function clearFocusSilently() {
+        focusedNode = null;
+        savedFullState = null;
+        updateFocusBar();
+    }
+
+    function exitFocus() {
+        if (!focusedNode) return;
+        const saved = savedFullState;
+        clearFocusSilently();
+        if (!segments.length) {
+            jsonOutputTree.innerHTML = '';
+            return;
+        }
+        renderOutput({ segments, single: lastSingle, empty: false }, { keepState: saved ? saved.treeState : null });
+        if (saved) jsonOutputTree.scrollTop = saved.scrollTop;
+    }
+
+    treeSearchInput.addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(runSearch, SEARCH_DEBOUNCE);
+    });
+    treeSearchInput.addEventListener('keydown', (e) => {
+        if (e.isComposing) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            if (!searchResults.length) return;
+            e.preventDefault();
+            const step = e.key === 'ArrowDown' ? 1 : -1;
+            searchActiveIndex = (searchActiveIndex + step + searchResults.length) % searchResults.length;
+            renderSearchDropdown();
+        } else if (e.key === 'Enter') {
+            if (searchActiveIndex < 0) return;
+            e.preventDefault();
+            chooseSearchResult(searchActiveIndex);
+        } else if (e.key === 'Escape' && !treeSearchDropdown.hidden) {
+            e.preventDefault();
+            e.stopPropagation();
+            hideSearchDropdown();
+        }
+    });
+    treeSearchInput.addEventListener('blur', () => {
+        setTimeout(hideSearchDropdown, 100);
+    });
+    treeSearchInput.addEventListener('focus', () => {
+        if (treeSearchInput.value.trim()) runSearch();
+    });
+    treeSearchDropdown.addEventListener('pointerdown', (e) => {
+        const item = e.target.closest('.search-result');
+        if (!item) return;
+        e.preventDefault(); // 保持输入框焦点，避免 blur 先把下拉关掉
+        chooseSearchResult(Number(item.dataset.index));
+    });
+    treeFocusExit.addEventListener('click', exitFocus);
+
     let formatTimer = null;
 
     // 粘贴 Java toString 时直接转换，避免被当成日志只抽出一段内嵌 JSON 当成结果
@@ -1193,10 +1441,13 @@
     });
 
     jsonInput.addEventListener('input', function() {
+        invalidateSearch();
         clearTimeout(formatTimer);
         formatTimer = setTimeout(() => {
+            clearFocusSilently();
             if (!this.value.trim()) {
                 segments = [];
+                lastSingle = false;
                 jsonOutputTree.innerHTML = '';
                 formattedCache = '';
                 compressedCache = '';
@@ -1213,6 +1464,7 @@
                 analysis = analyzeInput();
             }
             renderOutput(analysis);
+            if (searchDropdownOpen && treeSearchInput.value.trim()) runSearch();
             if (!analysis.segments.length) { convertNote = ''; return; } // 错误提示已由 renderOutput 给出
             if (convertNote) {
                 showTip(`已按 Java toString 解析：${convertNote}`);
@@ -1228,6 +1480,13 @@
         }, 400);
     });
 
+    // 排序/压缩后重绘完整树：有聚焦时找回进入聚焦前保存的折叠状态
+    function finishDataRewrite() {
+        const savedState = focusedNode && savedFullState ? savedFullState.treeState : true;
+        clearFocusSilently();
+        renderOutput(analyzeInput(), { keepState: savedState });
+    }
+
     sortBtn.addEventListener('click', () => {
         segments = analyzeInput().segments;
         if (!segments.length) {
@@ -1235,7 +1494,7 @@
             return;
         }
         rewriteSegments(sortJsonKeys);
-        renderOutput(analyzeInput(), { keepState: true });
+        finishDataRewrite();
         showTip('键名排序完成');
     });
 
@@ -1246,12 +1505,16 @@
             return;
         }
         rewriteSegments(null, null);
-        renderOutput(analyzeInput(), { keepState: true });
+        finishDataRewrite();
         showTip('压缩完成');
     });
 
     clearBtn.addEventListener('click', () => {
         segments = [];
+        lastSingle = false;
+        clearFocusSilently();
+        invalidateSearch();
+        treeSearchInput.value = '';
         jsonInput.value = '';
         jsonOutputTree.innerHTML = '';
         formattedCache = '';
@@ -1274,7 +1537,11 @@
     };
     expandOutputBtn.addEventListener('click', () => setOutputExpanded(!outputPanel.classList.contains('expanded')));
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') setOutputExpanded(false);
+        if (e.key !== 'Escape') return;
+        if (document.querySelector('.fe-edit-input')) return;
+        if (!treeSearchDropdown.hidden) { hideSearchDropdown(); return; }
+        if (focusedNode) { exitFocus(); return; }
+        setOutputExpanded(false);
     });
 </script>
 <script src="scripts/form-persist.js"></script>

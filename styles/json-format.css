@@ -14,7 +14,8 @@
 .json-format .format-guide b { color: var(--wb-ink); font-weight: 600; }
 .json-format .tool-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 16px; min-height: 0; margin: 24px 24px 0; }
 .json-format .json-input-panel, .json-format .json-output-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.json-format .label { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; font-size: 14px; font-weight: 600; }
+.json-format .label { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; font-size: 14px; font-weight: 600; }
+.json-format .label > span:first-child { white-space: nowrap; }
 .json-format .label b { margin-right: 10px; color: var(--wb-accent); font: 12px var(--wb-mono); }
 .json-format .panel-hint { color: var(--wb-muted); font-size: 12px; font-weight: 400; }
 .json-format textarea, .json-format .json-output-tree { min-height: 0; height: auto; flex: 1 1 auto; padding: 18px; border: 1px solid var(--wb-line); border-radius: var(--wb-radius); background: var(--wb-surface); color: var(--wb-ink); font: 14px/1.75 var(--wb-mono); }
@@ -23,7 +24,24 @@
 .json-format textarea::placeholder { color: #7a867f; }
 .json-format .json-output-tree { overflow: auto; background: #f3f7f4; border-color: #cbdacf; }
 .json-format .result-tip { min-height: 20px; margin-top: 10px; color: var(--wb-muted); font-size: 12px; }
-.json-format .output-sub-controls { display: flex; gap: 8px; }
+.json-format .output-sub-controls { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+.json-format .output-sub-controls > button { flex-shrink: 0; white-space: nowrap; }
+.json-format .tree-search { position: relative; flex: 1 1 140px; min-width: 120px; max-width: 280px; }
+.json-format .tree-search-input { width: 100%; min-width: 0; height: 30px; padding: 4px 10px; border: 1px solid var(--wb-line); border-radius: 6px; background: var(--wb-surface); color: var(--wb-ink); font: 12px var(--wb-font); outline: none; }
+.json-format .tree-search-input::placeholder { color: #7a867f; }
+.json-format .tree-search-input:focus { border-color: var(--wb-accent); box-shadow: 0 0 0 3px #17654e12; }
+.json-format .tree-search-dropdown { position: absolute; top: calc(100% + 6px); right: 0; z-index: 10; width: min(380px, 70vw); max-height: min(320px, 40vh); padding: 4px; overflow-y: auto; border: 1px solid #cbdacf; border-radius: 8px; background: var(--wb-surface); box-shadow: 0 10px 24px #1b322a26; }
+.json-format .tree-search-dropdown[hidden] { display: none; }
+.json-format .tree-search-empty { padding: 8px 10px; color: var(--wb-muted); font-size: 12px; }
+.json-format .tree-search-dropdown .search-result { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; padding: 4px 8px; border: 0; border-radius: 5px; background: transparent; color: var(--wb-ink); font: 12px var(--wb-mono); text-align: left; }
+.json-format .tree-search-dropdown .search-result:hover, .json-format .tree-search-dropdown .search-result.is-active { background: var(--wb-tint); color: var(--wb-accent); }
+.json-format .search-result-seg { flex: none; padding: 0 4px; border: 1px solid #cbdacf; border-radius: 4px; color: #66736e; font-size: 11px; }
+.json-format .search-result-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.json-format .tree-focus-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 6px 10px; border: 1px solid #cbdacf; border-radius: 6px; background: var(--wb-tint); font-size: 12px; }
+.json-format .tree-focus-bar[hidden] { display: none; }
+.json-format .tree-focus-label { flex: none; color: var(--wb-muted); }
+.json-format .tree-focus-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--wb-accent); font: 12px var(--wb-mono); }
+.json-format .tree-focus-exit { flex: none; }
 .json-format button { min-height: 40px; padding: 9px 14px; border: 1px solid var(--wb-line); border-radius: 6px; background: var(--wb-surface); color: var(--wb-ink); font-size: 14px; font-weight: 500; cursor: pointer; transition: background .15s, border-color .15s; }
 .json-format button:hover { border-color: var(--wb-accent); background: var(--wb-tint); }
 .json-format .sub-btn { min-height: 30px; padding: 4px 10px; color: var(--wb-muted); font-size: 12px; }
