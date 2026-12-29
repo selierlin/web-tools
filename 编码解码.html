@@ -139,7 +139,7 @@
         }
     </style>
     <link rel="stylesheet" href="styles/workbench.css">
-    <link rel="stylesheet" href="styles/codec.css?v=20261229">
+    <link rel="stylesheet" href="styles/codec.css?v=20261230">
 </head>
 <body class="codec-page bg-gray-50 text-dark font-sans min-h-screen flex flex-col antialiased">
 
@@ -748,6 +748,29 @@
         jwtDecode: '检测到输入疑似 JWT，推荐优先尝试',
         cookieFormat: '检测到输入疑似 Cookie，推荐优先尝试'
     };
+    const RECOMMEND_SHORT_LABELS = {
+        base64Decode: 'Base64',
+        urlDecode: 'URL 编码',
+        unicodeDecode: 'Unicode 转义',
+        utf16Decode: '\\x 转义',
+        hexDecode: 'HEX',
+        gb2312Decode: 'GB2312',
+        htmlEntityDecode: 'HTML 实体',
+        gzipDecompress: 'Gzip',
+        urlParamsParse: 'URL 参数',
+        jwtDecode: 'JWT',
+        cookieFormat: 'Cookie'
+    };
+    const toPreviewText = (value) => {
+        const text = String(value).replace(/\s+/g, ' ').trim();
+        return text.length > 20 ? `${text.slice(0, 20)}…` : text;
+    };
+    const decodeGroupDesc = document.querySelector('.codec-group-decode .codec-group-desc');
+    const decodeGroupDefaultDesc = decodeGroupDesc.textContent;
+    const funcLabelMap = {};
+    funcBtns.forEach(btn => {
+        funcLabelMap[btn.getAttribute('data-func')] = (btn.querySelector('span')?.textContent || btn.textContent).trim();
+    });
 
     const tryCodec = (funcName, text) => {
         try {
@@ -812,10 +835,11 @@
         return false;
     };
 
-    const detectRecommendedFuncs = (raw) => {
+    const detectRecommendations = (raw) => {
         const hits = new Set();
+        const previews = new Map();
         const text = raw.trim();
-        if (!text || text.length > DETECT_MAX_CHARS) return hits;
+        if (!text || text.length > DETECT_MAX_CHARS) return { hits, previews };
         const compact = text.replace(/\s+/g, '');
         const isUrlLike = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/|^\//.test(text);
 
@@ -834,7 +858,10 @@
                 } else if ((compact.length >= 8 || compact.endsWith('=')) && binary.length) {
                     try {
                         const decoded = decodeUtf8Strict(Uint8Array.from(binary, ch => ch.charCodeAt(0)));
-                        if (isReadableText(decoded)) hits.add('base64Decode');
+                        if (isReadableText(decoded)) {
+                            hits.add('base64Decode');
+                            previews.set('base64Decode', toPreviewText(decoded));
+                        }
                     } catch (e) { /* 解码后不是合法 UTF-8 */ }
                 }
             }
@@ -843,13 +870,19 @@
         // HEX：至少 2 字节且偶数位，解出可读 UTF-8 文本才推荐
         if (compact.length >= 4 && compact.length % 2 === 0 && /^[0-9a-fA-F]+$/.test(compact)) {
             const hex = tryCodec('hexDecode', text);
-            if (hex.ok && isReadableText(hex.value)) hits.add('hexDecode');
+            if (hex.ok && isReadableText(hex.value)) {
+                hits.add('hexDecode');
+                previews.set('hexDecode', toPreviewText(hex.value));
+            }
         }
 
         // URL 编码：含 %HH 且原函数能解码
         if (/%[0-9a-fA-F]{2}/.test(text)) {
             const url = tryCodec('urlDecode', text);
-            if (url.ok && url.value !== text) hits.add('urlDecode');
+            if (url.ok && url.value !== text) {
+                hits.add('urlDecode');
+                previews.set('urlDecode', toPreviewText(url.value));
+            }
         }
 
         if (/\\u[0-9a-fA-F]{4}/.test(text)) hits.add('unicodeDecode');
@@ -858,7 +891,10 @@
         // HTML 实体：含实体写法且反转义后内容确实变化
         if (/&(?:#[0-9]+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]+);/.test(text)) {
             const entity = tryCodec('htmlEntityDecode', text);
-            if (entity.ok && entity.value !== text) hits.add('htmlEntityDecode');
+            if (entity.ok && entity.value !== text) {
+                hits.add('htmlEntityDecode');
+                previews.set('htmlEntityDecode', toPreviewText(entity.value));
+            }
         }
 
         // URL 参数：? 开头、带查询串的 URL，或形如 a=1&b=2 / a=1 的纯参数文本（排除 JSON/HTML/无?URL/JWT）
@@ -890,22 +926,44 @@
         }
         if (gbHex && !hits.has('hexDecode') && !hits.has('urlDecode')) {
             const gb = tryCodec('gb2312Decode', text);
-            if (gb.ok && isReadableText(gb.value)) hits.add('gb2312Decode');
+            if (gb.ok && isReadableText(gb.value)) {
+                hits.add('gb2312Decode');
+                previews.set('gb2312Decode', toPreviewText(gb.value));
+            }
         }
 
-        return hits;
+        return { hits, previews };
     };
 
     const refreshRecommendations = () => {
-        const hits = detectRecommendedFuncs(inputText.value);
+        const { hits, previews } = detectRecommendations(inputText.value);
+        const multi = hits.size > 1;
+        const hitOrder = [];
         funcBtns.forEach(btn => {
             const funcName = btn.getAttribute('data-func');
             const recommended = hits.has(funcName);
-            btn.classList.toggle('is-recommended', recommended);
+            // 单一命中为主推荐（角标），多个命中时都按次推荐弱化显示，不强行指定主推荐
+            btn.classList.toggle('is-recommended', recommended && !multi);
+            btn.classList.toggle('is-recommended-sub', recommended && multi);
             const baseTitle = btn.dataset.baseTitle || '';
             const hint = recommended ? RECOMMEND_HINTS[funcName] || '' : '';
             btn.title = [baseTitle, hint].filter(Boolean).join(' · ');
+            if (recommended) hitOrder.push(funcName);
         });
+        let summary = decodeGroupDefaultDesc;
+        if (hits.size === 1) {
+            const funcName = hitOrder[0];
+            const label = RECOMMEND_SHORT_LABELS[funcName] || funcName;
+            const preview = previews.get(funcName);
+            summary = preview
+                ? `疑似 ${label} · 可解码为 ${preview}`
+                : `疑似 ${label} · 建议 ${funcLabelMap[funcName] || label}`;
+        } else if (hits.size > 1) {
+            summary = `可能是 ${hitOrder.map(fn => RECOMMEND_SHORT_LABELS[fn] || fn).join(' 或 ')}`;
+        }
+        decodeGroupDesc.textContent = summary;
+        if (hits.size) decodeGroupDesc.title = summary;
+        else decodeGroupDesc.removeAttribute('title');
     };
 
     const escapeHtml = (text) => String(text)

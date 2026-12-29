@@ -52,11 +52,14 @@
 .codec-main .func-btn span { color: inherit !important; font-weight: 500 !important; font-style: normal !important; font-size: 13px !important; }
 .codec-main .func-btn:hover { color: var(--wb-accent) !important; background: var(--wb-tint) !important; border-color: var(--wb-accent) !important; }
 .codec-main .codec-group-decode .func-btn.is-recommended { border-color: #c8964f !important; border-style: dashed !important; background: #fffaf2 !important; }
+.codec-main .codec-group-decode .func-btn.is-recommended-sub { border-color: #d6c2a4 !important; border-style: dashed !important; background: #fffdf9 !important; }
 .codec-main .func-btn.bg-primary-light { color: var(--wb-accent) !important; background: var(--wb-tint) !important; border-color: var(--wb-accent) !important; box-shadow: inset 0 0 0 1px var(--wb-accent) !important; font-weight: 600; }
 .codec-main .codec-group-decode .func-btn:hover { color: #8a5715 !important; background: #fbf3e6 !important; border-color: #b9833a !important; }
 .codec-main .codec-group-decode .func-btn.bg-primary-light { color: #8a5715 !important; background: #f7ebd7 !important; border-color: #b9833a !important; box-shadow: inset 0 0 0 1px #b9833a !important; }
-.codec-main .codec-group-decode .func-btn.is-recommended.bg-primary-light { border-style: solid !important; }
+.codec-main .codec-group-decode .func-btn.is-recommended.bg-primary-light,
+.codec-main .codec-group-decode .func-btn.is-recommended-sub.bg-primary-light { border-style: solid !important; }
 .codec-main .codec-group-decode .func-btn.is-recommended::after { content: '推荐'; position: absolute; top: -6px; right: 4px; padding: 0 3px; border-radius: 3px; background: #b9833a; color: #fff; font-size: 9px; font-weight: 600; line-height: 13px; letter-spacing: .5px; pointer-events: none; }
+.codec-main .codec-group-decode .func-btn.is-recommended-sub::after { content: none; }
 .codec-main > .grid > div:last-child > div:last-child { border: 0 !important; min-height: 0 !important; }
 .codec-main #resultJsonPanel { border-top-color: var(--wb-line) !important; background: #f3f7f4 !important; }
 .codec-main #resultJsonPanel:not(.hidden) { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 220px; }
